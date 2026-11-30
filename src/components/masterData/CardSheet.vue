@@ -60,6 +60,12 @@ import { waitingElsewhereMessage } from "@/services/events/requestMessages";
      facultatif (devise de la carte, sinon CHF). Le Mac refuse
      le changement si la carte a des saisies : refus affiché
      tel quel.
+   - TWINT (contrat 0.15, § 3.4) : carte de débit avec compte,
+     propriétaire et libellé iPhone ; au plus une carte TWINT
+     par compte et par propriétaire. Case désactivée sinon ;
+     déjà cochée sur une carte qui ne l'est plus, elle bloque
+     l'envoi jusqu'à ce qu'on la décoche. Le Mac refuse aussi
+     de la décocher si la carte a des saisies TWINT.
 ========================= */
 
 const props = defineProps<{
@@ -95,6 +101,7 @@ const original = {
   mobileOwner: props.card.mobileOwner,
   mobileColor: props.card.mobileColor,
   mobileTracked: props.card.mobileTracked,
+  mobileTwint: props.card.mobileTwint,
 };
 
 const accountId =
@@ -114,6 +121,9 @@ const mobileColor =
 
 const mobileTracked =
   ref(original.mobileTracked);
+
+const mobileTwint =
+  ref(original.mobileTwint);
 
 const tracking =
   computed<Tracking>({
@@ -155,6 +165,46 @@ const selectedAccount =
     props.accounts.find(account => account.accountId === accountId.value) ?? null
   );
 
+/* TWINT : carte de débit avec compte, propriétaire et libellé iPhone. */
+const twintEligible =
+  computed(() =>
+    selectedAccount.value?.kind === "debit" &&
+    mobileOwner.value !== null &&
+    trimmedLabel.value !== ""
+  );
+
+/* Autre carte TWINT du même compte et du même propriétaire. */
+const twintConflict =
+  computed(() =>
+    props.cards.find(
+      other =>
+        other.cardId !== props.card.cardId &&
+        other.mobileTwint &&
+        other.accountId === accountId.value &&
+        other.mobileOwner === mobileOwner.value
+    ) ?? null
+  );
+
+const twintConflictMessage =
+  computed(() =>
+    twintConflict.value
+      ? `${mobileOwner.value} already has TWINT on account ${selectedAccount.value?.label ?? accountId.value} (${twintConflict.value.mobileLabel ?? twintConflict.value.internalId}).`
+      : ""
+  );
+
+const twintNote =
+  computed(() => {
+    if (mobileTwint.value) {
+      return "";
+    }
+
+    if (!twintEligible.value) {
+      return "Needs a debit card with an account, an owner and an iPhone label.";
+    }
+
+    return twintConflictMessage.value;
+  });
+
 /* Devises proposées, plus la devise actuelle si le Mac ne la publie plus. */
 const currencyOptions =
   computed(() =>
@@ -170,7 +220,8 @@ const changed =
     trimmedLabel.value !== original.mobileLabel ||
     mobileOwner.value !== original.mobileOwner ||
     mobileColor.value !== original.mobileColor ||
-    mobileTracked.value !== original.mobileTracked
+    mobileTracked.value !== original.mobileTracked ||
+    mobileTwint.value !== original.mobileTwint
   );
 
 const formError =
@@ -181,6 +232,16 @@ const formError =
       accountId.value !== original.accountId
     ) {
       return "Only an active account can be chosen.";
+    }
+
+    if (mobileTwint.value) {
+      if (!twintEligible.value) {
+        return "TWINT needs a debit card with an account, an owner and an iPhone label: uncheck TWINT first.";
+      }
+
+      if (twintConflict.value) {
+        return twintConflictMessage.value;
+      }
     }
 
     if (!trimmedLabel.value) {
@@ -223,6 +284,7 @@ const payload =
     mobileOwner: mobileOwner.value,
     mobileColor: mobileColor.value,
     mobileTracked: mobileTracked.value,
+    mobileTwint: mobileTwint.value,
   }));
 
 const saveRequest =
@@ -434,6 +496,29 @@ const subtitle =
       </div>
     </div>
 
+    <div class="field">
+      <label
+        class="twint-check"
+        :class="{ disabled: !mobileTwint && (!twintEligible || !!twintConflict) }"
+      >
+        <input
+          v-model="mobileTwint"
+          type="checkbox"
+          :disabled="
+            saveRequest.inProgress.value ||
+            (!mobileTwint && (!twintEligible || !!twintConflict))
+          "
+        />
+
+        <h3>TWINT</h3>
+      </label>
+
+      <p class="note">
+        Offer TWINT on the iPhone from this card's account.
+        <template v-if="twintNote">{{ twintNote }}</template>
+      </p>
+    </div>
+
     <p class="note">
       A label offers the card on the iPhone; an empty label removes it (entries already made are kept).
       The card is offered only on the iPhones of its owner, in its color.
@@ -447,6 +532,26 @@ const subtitle =
 
   color: var(--text-soft);
   font-size: var(--font-size-sm);
+}
+
+.twint-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  cursor: pointer;
+}
+
+.twint-check.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.twint-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
 }
 
 .columns {

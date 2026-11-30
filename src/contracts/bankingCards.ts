@@ -28,6 +28,7 @@ import {
                     "currency": "EUR", "mobileLabel": "Card EUR",
                     "mobileOwner": "alex",
                     "mobileColor": "#1E88E5",
+                    "mobileTwint": false,
                     "usage": { "movements12m": 120,
                                "lastMovement": "2026-11-28" } } ] }
 
@@ -56,8 +57,14 @@ import {
    (dépenses hors suivi, jamais liées à un mouvement) ; elle
    peut n'avoir aucun compte (devise de la carte, sinon CHF).
 
+   Contrat 0.15 (§ 3.4) : mobileTwint (absent = false) =
+   l'iPhone propose « TWINT » à côté de la carte (même
+   propriétaire, couleur et suivi). Carte de débit avec
+   compte et propriétaire seulement, au plus une par compte
+   et par propriétaire ; le Mac refuse sinon.
+
    Saisies par événements PWA-MEX_<AAAAMMJJHHMMSS>_… :
-   - _C<cardId>.json, MOBILE_CARD_SAVED : les six champs
+   - _C<cardId>.json, MOBILE_CARD_SAVED : les sept champs
      toujours envoyés ;
    - _O<owner>.json, MOBILE_OWNER_SAVED : liste complète des
      sous-catégories du propriétaire, qui remplace l'ancienne.
@@ -102,6 +109,7 @@ export interface BankingCard {
   mobileOwner: string | null;
   mobileColor: string | null;
   mobileTracked: boolean;
+  mobileTwint: boolean;
   movements12m: number;
   lastMovement: string | null;
 }
@@ -134,6 +142,9 @@ export interface BankingCardSave {
 
   /* false : carte hors suivi (compte facultatif). */
   mobileTracked: boolean;
+
+  /* true : entrée « TWINT » sur l'iPhone, depuis le compte de la carte. */
+  mobileTwint: boolean;
 }
 
 /* Charge utile de MOBILE_OWNER_SAVED (sans source). */
@@ -240,6 +251,7 @@ export function readBankingCards(
           mobileOwner: nullableString(card.mobileOwner),
           mobileColor: normalizeColor(card.mobileColor),
           mobileTracked: card.mobileTracked !== false,
+          mobileTwint: card.mobileTwint === true,
           movements12m: asNumber(usage?.movements12m),
           lastMovement: nullableString(usage?.lastMovement),
         };

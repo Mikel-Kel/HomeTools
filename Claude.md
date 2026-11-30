@@ -203,10 +203,13 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   contrat `../Backend/docs/mobile-expense-contract.md` en version 0.4. HomeTools ne saisit rien ; il gère seulement,
   avec la capacité, la section « iPhone » de Master data (`IPhoneSection.vue`, sous-menus Cards et Sub-categories,
   lecteur `src/contracts/bankingCards.ts`, export `settings/bankingCards.json`, devises de `exchangeRates.json`).
-  - Cards (`CardsSection.vue`, `CardSheet.vue`) : compte, devise, libellé, propriétaire et couleur, les cinq champs
-    toujours envoyés dans `MOBILE_CARD_SAVED` (`PWA-MEX_…_C<cardId>.json`, `null` = aucun). Propriétaire choisi parmi
+  - Cards (`CardsSection.vue`, `CardSheet.vue`) : compte, devise, libellé, propriétaire et couleur, toujours
+    envoyés dans `MOBILE_CARD_SAVED` (`PWA-MEX_…_C<cardId>.json`, `null` = aucun). Propriétaire choisi parmi
     `owners`, jamais déduit du porteur ; un propriétaire retiré reste affiché « (removed) » sur sa carte, jamais
     proposé ailleurs. Libellé unique par propriétaire (les cartes sans propriétaire entre elles). Couleur `#RRGGBB`.
+    Case « TWINT » (contrat 0.15, `mobileTwint`, aussi toujours envoyé ; pastille « TWINT » dans la liste) : carte
+    de débit avec compte, propriétaire et libellé iPhone (exigé par choix de Michel), une seule par compte et par
+    propriétaire ; déjà cochée sur une carte devenue inéligible, elle bloque l'envoi jusqu'à ce qu'on la décoche.
   - Sub-categories (`OwnerSubCategoriesSection.vue`, `OwnerSubCategoriesSheet.vue`) : `ownerSubCategories`, un bloc
     par propriétaire ; `MOBILE_OWNER_SAVED` (`PWA-MEX_…_O<owner>.json`) envoie la liste complète, qui remplace
     l'ancienne. Seules les actives s'ajoutent, une clôturée déjà attribuée reste (« Closed ») ; propriétaire retiré :

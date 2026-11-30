@@ -236,6 +236,10 @@ async function closeSheet() {
                 />
 
                 {{ card.mobileLabel ?? "" }}
+
+                <StatusPill v-if="card.mobileTwint">
+                  TWINT
+                </StatusPill>
               </span>
             </td>
             <td :class="{ missing: ownerRemoved(card) }">
