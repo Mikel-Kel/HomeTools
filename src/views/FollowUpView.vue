@@ -659,8 +659,13 @@ function computeCategoryItems():
     return [];
   }
 
+  /* Ordre des catégories (seq puis id), comme les pastilles. */
   const output:
-    FollowUpItem[] = [];
+    {
+      item: FollowUpItem;
+      seq: number;
+      categoryId: number;
+    }[] = [];
 
   for (
     const category
@@ -725,24 +730,36 @@ function computeCategoryItems():
       );
 
     output.push({
-      id:
-        String(
-          category.categoryId
-        ),
+      item: {
+        id:
+          String(
+            category.categoryId
+          ),
 
-      label:
-        meta.label,
+        label:
+          meta.label,
 
-      amount,
+        amount,
+      },
+
+      seq:
+        meta.seq,
+
+      categoryId:
+        category.categoryId,
     });
   }
 
-  return output.sort(
-    (a, b) =>
-      a.label.localeCompare(
-        b.label
-      )
-  );
+  return output
+    .sort(
+      (a, b) =>
+        a.seq - b.seq ||
+        a.categoryId - b.categoryId
+    )
+    .map(
+      entry =>
+        entry.item
+    );
 }
 
 function computeSubCategoryItems():
