@@ -5,7 +5,6 @@ import {
 } from "vue";
 
 import LineChart, { type LineMarker } from "@/components/charts/LineChart.vue";
-import PillButton from "@/components/ui/PillButton.vue";
 import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 
 import { useParties } from "@/composables/useParties";
@@ -79,10 +78,6 @@ const props = defineProps<{
   securityId: number;
   series: MarketSeries[];
   seriesError: string | null;
-}>();
-
-const emit = defineEmits<{
-  back: [];
 }>();
 
 const security =
@@ -332,10 +327,6 @@ function formatWeight(
 <template>
   <section class="position-detail">
     <header class="detail-header">
-      <PillButton @click="emit('back')">
-        ‹ Positions
-      </PillButton>
-
       <h2>{{ security?.label }}</h2>
 
       <span class="identity">

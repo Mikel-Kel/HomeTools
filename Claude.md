@@ -210,6 +210,8 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
     Case « TWINT » (contrat 0.15, `mobileTwint`, aussi toujours envoyé ; pastille « TWINT » dans la liste) : carte
     de débit avec compte, propriétaire et libellé iPhone (exigé par choix de Michel), une seule par compte et par
     propriétaire ; déjà cochée sur une carte devenue inéligible, elle bloque l'envoi jusqu'à ce qu'on la décoche.
+    « Close card » (contrat 0.14, `closed: true`, avec confirmation) : clôture avec les valeurs enregistrées et le
+    libellé iPhone retiré ; la carte disparaît de `bankingCards.json`, réouverture en SQL sur le Mac.
   - Sub-categories (`OwnerSubCategoriesSection.vue`, `OwnerSubCategoriesSheet.vue`) : `ownerSubCategories`, un bloc
     par propriétaire ; `MOBILE_OWNER_SAVED` (`PWA-MEX_…_O<owner>.json`) envoie la liste complète, qui remplace
     l'ancienne. Seules les actives s'ajoutent, une clôturée déjà attribuée reste (« Closed ») ; propriétaire retiré :
@@ -239,7 +241,8 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   Composants dans `src/components/portfolio/` ; champs par type, contrôles et charge utile de `TRANSACTION_SAVED` dans
   `src/services/portfolio/transactionForm.ts` (le Mac reste juge). Nouvelle saisie : propositions par type tirées du
   journal et des positions publiées (`transactionProposals.ts`, jamais cours ni change), « Duplicate » depuis une
-  transaction existante, pastilles des commentaires déjà saisis. Détail d'une position (`PositionDetail.vue`) : effet
+  transaction existante, pastilles des commentaires déjà saisis. Détail d'une position (`PositionDetail.vue`, retour à la liste par la
+  flèche de l'en-tête, prop `back` de `PageHeader`) : effet
   cours + effet change = P&L latent, courbe de `market-history.json` avec repères `markers` de `LineChart` (entrées et
   sorties à `adjustedPrice`).
 

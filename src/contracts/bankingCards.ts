@@ -63,9 +63,14 @@ import {
    compte et propriétaire seulement, au plus une par compte
    et par propriétaire ; le Mac refuse sinon.
 
+   Contrat 0.14 : seules les cartes actives sont publiées ;
+   closed: true dans MOBILE_CARD_SAVED clôture la carte
+   (libellé iPhone retiré dans le même événement), qui
+   disparaît du fichier. Réouverture en SQL sur le Mac.
+
    Saisies par événements PWA-MEX_<AAAAMMJJHHMMSS>_… :
    - _C<cardId>.json, MOBILE_CARD_SAVED : les sept champs
-     toujours envoyés ;
+     toujours envoyés, plus closed pour une clôture ;
    - _O<owner>.json, MOBILE_OWNER_SAVED : liste complète des
      sous-catégories du propriétaire, qui remplace l'ancienne.
 
@@ -145,6 +150,9 @@ export interface BankingCardSave {
 
   /* true : entrée « TWINT » sur l'iPhone, depuis le compte de la carte. */
   mobileTwint: boolean;
+
+  /* true : clôture (absent = inchangé) ; jamais false depuis la PWA. */
+  closed?: boolean;
 }
 
 /* Charge utile de MOBILE_OWNER_SAVED (sans source). */

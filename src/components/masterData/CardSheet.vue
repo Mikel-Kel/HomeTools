@@ -28,6 +28,7 @@ import {
   type Tracking,
 } from "@/components/masterData/tracking";
 
+import { confirmDialog } from "@/services/dialog/appDialog";
 import { deviceName } from "@/services/environment/environmentState";
 
 import { waitingElsewhereMessage } from "@/services/events/requestMessages";
@@ -66,6 +67,11 @@ import { waitingElsewhereMessage } from "@/services/events/requestMessages";
      déjà cochée sur une carte qui ne l'est plus, elle bloque
      l'envoi jusqu'à ce qu'on la décoche. Le Mac refuse aussi
      de la décocher si la carte a des saisies TWINT.
+   - « Close card » (contrat 0.14) : après confirmation, la
+     carte est clôturée avec ses valeurs enregistrées, libellé
+     iPhone retiré (le Mac refuse une carte clôturée proposée
+     à l'iPhone) ; les modifications en cours sont ignorées.
+     Elle disparaît de la liste ; réouverture en SQL.
 ========================= */
 
 const props = defineProps<{
@@ -312,23 +318,63 @@ const canSave =
     !waitingElsewhere.value
   );
 
-async function save() {
-  if (!canSave.value) {
-    return;
-  }
-
+async function send(
+  data: BankingCardSave
+) {
   await saveRequest.send(
     {
       eventType: "MOBILE_CARD_SAVED",
       version: MOBILE_EXPENSE_EVENT_VERSION,
       timestamp: new Date().toISOString(),
       payload: {
-        ...payload.value,
+        ...data,
         source: deviceName(),
       },
     },
     fileSuffix
   );
+}
+
+async function save() {
+  if (!canSave.value) {
+    return;
+  }
+
+  await send(payload.value);
+}
+
+const canCloseCard =
+  computed(() =>
+    !saveRequest.inProgress.value &&
+    !waitingElsewhere.value
+  );
+
+async function closeCard() {
+  if (
+    !canCloseCard.value ||
+    !(await confirmDialog({
+      title: `Close the card ${props.card.internalId}?`,
+      message:
+        "It is removed from Master data and from the iPhone (entries already made are kept). " +
+        "Use it for an old, expired or replaced card. Reopening is done on the Mac.",
+      confirmLabel: "Close card",
+      destructive: true,
+    }))
+  ) {
+    return;
+  }
+
+  await send({
+    cardId: props.card.cardId,
+    accountId: original.accountId,
+    currency: original.currency,
+    mobileLabel: null,
+    mobileOwner: original.mobileOwner,
+    mobileColor: original.mobileColor,
+    mobileTracked: original.mobileTracked,
+    mobileTwint: original.mobileTwint,
+    closed: true,
+  });
 }
 
 watch(
@@ -370,6 +416,15 @@ const subtitle =
     @save="save"
     @close="emit('close')"
   >
+    <template #actions>
+      <PillButton
+        :disabled="!canCloseCard"
+        @click="closeCard"
+      >
+        Close card
+      </PillButton>
+    </template>
+
     <div class="field">
       <h3>Tracking</h3>
 

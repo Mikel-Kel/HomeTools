@@ -127,6 +127,18 @@ const detailId =
       : null;
   });
 
+/* Détail affiché : flèche retour de l'en-tête vers la liste. */
+const detailShown =
+  computed(() =>
+    tab.value === "positions" &&
+    portfolio.value !== null &&
+    detailId.value !== null
+  );
+
+function closeDetail() {
+  selectedId.value = null;
+}
+
 const marketNeeded =
   ref(false);
 
@@ -343,6 +355,7 @@ function warningText(
   <PageHeader
     title="Portfolio"
     icon="portfolio"
+    :back="detailShown ? closeDetail : undefined"
   />
 
   <div
@@ -382,7 +395,6 @@ function warningText(
       :security-id="detailId"
       :series="marketFile.data.value ?? []"
       :series-error="marketFile.error.value || null"
-      @back="selectedId = null"
     />
 
     <div

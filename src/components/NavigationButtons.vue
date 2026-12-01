@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import AppIcon from "@/components/AppIcon.vue";
 
@@ -7,15 +8,28 @@ const route = useRoute();
 
 const props = defineProps<{
   disabled?: boolean;
+
+  /*
+    Retour propre à la vue (sous-vue sans route, ex. détail
+    d'une position du Portfolio) : affiche la flèche quel que
+    soit le niveau de la route, à la place de l'historique.
+  */
+  back?: () => void;
 }>();
 
 function goBack() {
   if (props.disabled) return;
+
+  if (props.back) {
+    props.back();
+    return;
+  }
+
   router.back();
 }
 
 const level = (route.meta.level as number) ?? 0;
-const showBack = level >= 2;
+const showBack = computed(() => level >= 2 || !!props.back);
 </script>
 
 <template>

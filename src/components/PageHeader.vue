@@ -5,7 +5,10 @@ import NavigationButtons from "@/components/NavigationButtons.vue";
 defineProps<{
   title: string;
   icon: string;
-  disabled?: boolean; 
+  disabled?: boolean;
+
+  /* Retour propre à la vue (voir NavigationButtons). */
+  back?: () => void;
 }>();
 </script>
 
@@ -23,7 +26,10 @@ defineProps<{
       <slot name="actions" />
 
       <!-- navigation globale -->
-      <NavigationButtons :disabled="disabled" />
+      <NavigationButtons
+        :disabled="disabled"
+        :back="back"
+      />
     </div>
   </header>
 </template>
