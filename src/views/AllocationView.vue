@@ -1250,6 +1250,7 @@ function onEditAllocation(
         label="Tag"
         :items="tagItems"
         :show-all="true"
+        all-label="None"
         :align-with-content="true"
         :disabled="
           !canSelectTag ||

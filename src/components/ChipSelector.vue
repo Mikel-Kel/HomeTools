@@ -25,6 +25,12 @@ const props = defineProps({
     default: true
   },
 
+  /* Libellé de la pastille « aucune sélection » (ex. « None » pour une saisie). */
+  allLabel: {
+    type: String,
+    default: "All"
+  },
+
   alignWithContent: {
     type: Boolean,
     default: false
@@ -111,7 +117,7 @@ const isAllActive = computed(() => {
           :disabled="disabled"
           @click="selectAll"
         >
-          All
+          {{ allLabel }}
         </PillButton>
       </template>
 
