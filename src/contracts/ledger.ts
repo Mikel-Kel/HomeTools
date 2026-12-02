@@ -28,6 +28,7 @@ import {
      { "version": 2, "updatedAt": "…", "years": [2025, 2026],
        "accounts": [
          { "accountId": 15, "label": "…", "bank": "…",
+           "seq": 10 | null,
            "currency": "CHF", "active": true,
            "balanceSource": "statement" | "carried" | "none",
            "statementBalance": 0 | null, "statementDate": "…" | null,
@@ -130,6 +131,8 @@ export interface LedgerAccount {
   id: string;
   label: string;
   bank: string;
+  /* Ordre d'affichage (account.SeqNb) ; null : après les autres. */
+  seq: number | null;
   currency: string;
   active: boolean;
   balanceSource: BalanceSource;
@@ -270,6 +273,7 @@ export function readLedgerIndex(
           id: String(accountId),
           label: asString(row.label) || String(accountId),
           bank: asString(row.bank),
+          seq: asNullableNumber(row.seq),
           currency: asString(row.currency, "CHF") || "CHF",
           active: row.active !== false,
           balanceSource: BALANCE_SOURCES.includes(source)

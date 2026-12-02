@@ -121,9 +121,19 @@ const indexYears =
     indexFile.data.value?.years ?? []
   );
 
+/*
+  Ordre des comptes, commun avec Spending : seq
+  (account.SeqNb, absent en dernier), puis accountId ; ne
+  dépend pas de l'ordre du fichier.
+*/
 const accounts =
   computed<LedgerAccount[]>(() =>
-    indexFile.data.value?.accounts ?? []
+    [...(indexFile.data.value?.accounts ?? [])].sort(
+      (a, b) =>
+        (a.seq ?? Number.POSITIVE_INFINITY) -
+          (b.seq ?? Number.POSITIVE_INFINITY) ||
+        a.accountId - b.accountId
+    )
   );
 
 /* =========================

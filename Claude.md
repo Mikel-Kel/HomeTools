@@ -252,6 +252,9 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   chargés par `useLedgerMovements` (`src/composables/ledger/`) pour les seules années choisies, relus quand leur
   `updatedAt` change dans l'index. Pièces partagées avec Spending : `AccountSection`, `MovementRow`, `MovementFilters`
   (`src/components/spending/`), `useMovementFilters` (filtre propre au Ledger : date d'import, en extension).
+  - Ordre des comptes commun avec Spending : `account.SeqNb` (`seq`, absent en dernier), puis `AccountID`. Le Ledger
+    trie lui-même (`seq` de l'index) ; Spending suit la liste `accounts` de `spending.json` et regroupe par `accountId`
+    (libellé `account` pour un fichier ancien), dans `readSpending`.
   - Soldes calculés par le backend (`balanceSource` : `statement`, `carried`, `none`) ; italique sans relevé ou hors fin
     de journée. Les reports (type 998, `carried`) restent toujours affichés ; leur montant est un solde, pas un flux.
   - Filtre Owner, Currency, Import ou montant actif : l'en-tête montre le total des mouvements affichés (cadre pointillé)
@@ -264,9 +267,6 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
 
 ## Points ouverts connus
 
-- Ordre des comptes (en attente du backend) : Spending et Ledger doivent suivre `account.SeqNb` (puis `AccountID`).
-  Le Mac doit publier `accounts` (avec `seq`) dans `spending.json` et `seq` dans `ledger-index.json` ; la PWA triera
-  ensuite les deux vues. Aujourd'hui : ordre d'apparition des mouvements (Spending), `AccountID` (Ledger).
 - Gestion des comptes et des banques dans Master data (à faire plus tard) : libellés, ordre `SeqNb`, statut.
 - Échéance d'une facture (à faire plus tard) : la QR-facture n'a pas de champ d'échéance, seulement parfois des
   conditions de paiement (balise `/40/` de `//S1/`, « net à N jours »), conservées brutes par le Mac dans

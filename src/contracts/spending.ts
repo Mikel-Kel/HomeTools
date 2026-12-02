@@ -23,8 +23,11 @@ import {
    historique, ../Backend/docs/allocation-rules-contract.md,
    § 4 et § 12).
      { "version": 1, "generatedAt": "…", "count": 45,
+       "accounts": [
+         { "accountId": 15, "label": "…", "seq": 10 | null } ],
        "items": [
-         { "account": "…", "valueDate": "2026-10-08",
+         { "account": "…", "accountId": 15,
+           "valueDate": "2026-10-08",
            "partyName": "…", "amount": -12.5,
            "fitid": "<FITID>", "fallbackPartyID": 0,
            "expenseOwner": "…", "transferTypeID": 0,
@@ -43,6 +46,14 @@ import {
                "allocDate": "2026-10-08",
                "contradicted": true,
                "confidence": null, "recent": null } ] } ] }
+
+   Comptes (§ 1, 2026-12-02) : accounts = comptes qui ont
+   des mouvements, déjà triés (account.SeqNb, absent en
+   dernier, puis AccountID). Les mouvements sont regroupés
+   par accountId (deux comptes peuvent avoir le même
+   libellé), dans l'ordre d'accounts. Fichier plus ancien,
+   sans accountId ni accounts : regroupement par libellé
+   (account), dans l'ordre d'apparition des mouvements.
 
    partyName et bankDescription : texte de la banque
    (partyName vaut « - » s'il est vide). movementPartyID :
@@ -177,6 +188,7 @@ export function readSpending(
     );
   }
 
+  /* Groupes dans l'ordre d'apparition des mouvements. */
   const accounts =
     new Map<string, Account>();
 
@@ -211,11 +223,19 @@ export function readSpending(
           );
         }
 
-        if (!accounts.has(account)) {
+        const accountId =
+          asNullableNumber(row.accountId);
+
+        const groupKey =
+          accountId === null
+            ? account
+            : String(accountId);
+
+        if (!accounts.has(groupKey)) {
           accounts.set(
-            account,
+            groupKey,
             {
-              id: account,
+              id: groupKey,
               label: account,
             }
           );
@@ -223,7 +243,7 @@ export function readSpending(
 
         return {
           id: fitid,
-          accountId: account,
+          accountId: groupKey,
           date: valueDate,
           party: partyName,
           bankDescription: asString(row.bankDescription),
@@ -250,7 +270,44 @@ export function readSpending(
     );
 
   return {
-    accounts: [...accounts.values()],
+    accounts: orderAccounts(
+      accounts,
+      asObject(raw)?.accounts
+    ),
     records,
   };
+}
+
+/*
+  Ordre des groupes : celui de la liste accounts du fichier,
+  puis les groupes qu'elle ne cite pas (fichier ancien sans
+  liste : tous), dans l'ordre d'apparition.
+*/
+function orderAccounts(
+  groups: Map<string, Account>,
+  listed: unknown
+): Account[] {
+  const ordered: Account[] = [];
+
+  for (const value of asArray(listed)) {
+    const accountId =
+      asNullableNumber(asObject(value)?.accountId);
+
+    const group =
+      accountId === null
+        ? undefined
+        : groups.get(String(accountId));
+
+    if (group && !ordered.includes(group)) {
+      ordered.push(group);
+    }
+  }
+
+  for (const group of groups.values()) {
+    if (!ordered.includes(group)) {
+      ordered.push(group);
+    }
+  }
+
+  return ordered;
 }
