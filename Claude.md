@@ -264,6 +264,10 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
 
 ## Points ouverts connus
 
+- Ordre des comptes (en attente du backend) : Spending et Ledger doivent suivre `account.SeqNb` (puis `AccountID`).
+  Le Mac doit publier `accounts` (avec `seq`) dans `spending.json` et `seq` dans `ledger-index.json` ; la PWA triera
+  ensuite les deux vues. Aujourd'hui : ordre d'apparition des mouvements (Spending), `AccountID` (Ledger).
+- Gestion des comptes et des banques dans Master data (à faire plus tard) : libellés, ordre `SeqNb`, statut.
 - Échéance d'une facture (à faire plus tard) : la QR-facture n'a pas de champ d'échéance, seulement parfois des
   conditions de paiement (balise `/40/` de `//S1/`, « net à N jours »), conservées brutes par le Mac dans
   `archiveqrbill.BillInfo`. Évolution possible du contrat `archive-qrbill-contract.md` : mesurer leur fréquence,
