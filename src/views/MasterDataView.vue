@@ -101,8 +101,10 @@ import { usePersistentRef } from "@/composables/usePersistentRef";
      mobileExpense seulement ;
    - Spending : catégories, tags, types d'opération et
      règles d'allocation (libellés des parties) ;
-   - Documents : dossiers Tourism et Various, tags ;
-   - Portfolio : titres du portefeuille ;
+   - Documents : dossiers Tourism et Various, tags, avec la
+     capacité documents seulement ;
+   - Portfolio : titres du portefeuille, avec la capacité
+     portfolio seulement ;
    - Wine cellar : données de base de la cave, avec la
      capacité wineCellar seulement.
 ========================= */
@@ -124,8 +126,12 @@ const sectionOptions: {
     ? [{ value: "iphone" as const, label: "iPhone" }]
     : []),
   { value: "spending", label: "Spending" },
-  { value: "documents", label: "Documents" },
-  { value: "portfolio", label: "Portfolio" },
+  ...(hasCapability("documents")
+    ? [{ value: "documents" as const, label: "Documents" }]
+    : []),
+  ...(hasCapability("portfolio")
+    ? [{ value: "portfolio" as const, label: "Portfolio" }]
+    : []),
   ...(hasCapability("wineCellar")
     ? [{ value: "wine" as const, label: "Wine cellar" }]
     : []),

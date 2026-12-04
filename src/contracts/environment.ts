@@ -16,7 +16,7 @@ import {
 
 /* Version du contrat implémentée par la PWA. */
 export const CONTRACT_VERSION =
-  "1.8.0";
+  "1.10.1";
 
 export const WHOAMI_PATH =
   "/api/whoami";
@@ -50,6 +50,19 @@ export interface Capabilities {
 
   /* Saisie des dépenses depuis l'iPhone (depuis 1.7.0). */
   mobileExpense: boolean;
+
+  /* Lecture d'un ticket de caisse par le proxy (depuis 1.9.0, iPhone seulement). */
+  receiptRead: boolean;
+
+  /*
+    Capacités de domaine (depuis 1.10.0) : le domaine est
+    montré ou masqué, le proxy ne refuse rien sans elles.
+    portfolio : pages Portfolio et Indicators, section
+    Portfolio de Master data ; documents : page Documents,
+    section Documents de Master data.
+  */
+  portfolio: boolean;
+  documents: boolean;
 }
 
 export interface EnvironmentInfo {
@@ -147,6 +160,15 @@ export function readWhoami(
 
       mobileExpense:
         asBoolean(capabilities?.mobileExpense),
+
+      receiptRead:
+        asBoolean(capabilities?.receiptRead),
+
+      portfolio:
+        asBoolean(capabilities?.portfolio),
+
+      documents:
+        asBoolean(capabilities?.documents),
     },
   };
 }

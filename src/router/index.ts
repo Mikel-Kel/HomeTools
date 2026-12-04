@@ -105,6 +105,7 @@ const router = createRouter({
       name: "documentsArchive",
       component: DocumentsArchiveView,
       meta: {
+        capability: "documents",
         level: 1,
         title: "Documents",
         requiresDrive: true,
@@ -125,6 +126,7 @@ const router = createRouter({
       name: "portfolio",
       component: PortfolioView,
       meta: {
+        capability: "portfolio",
         level: 1,
         title: "Portfolio",
         requiresDrive: true,
@@ -145,6 +147,7 @@ const router = createRouter({
       name: "indicators",
       component: IndicatorsView,
       meta: {
+        capability: "portfolio",
         level: 1,
         title: "Indicators",
         requiresDrive: true,
@@ -155,6 +158,7 @@ const router = createRouter({
       name: "indicatorHistory",
       component: IndicatorHistoryView,
       meta: {
+        capability: "portfolio",
         level: 2,
         title: "Indicator history",
         requiresDrive: true,

@@ -44,9 +44,9 @@ export function isNavigationItemActive(
 export const NAVIGATION_ITEMS: NavigationItem[] = [
   { path: "/spending", label: "Spending", icon: "creditcard", related: ["/allocation", "/ledger"] },
   { path: "/follow-up", label: "Follow-up", icon: "followup", related: ["/budget"] },
-  { path: "/documentsArchive", label: "Documents", icon: "bookshelf" },
-  { path: "/portfolio", label: "Portfolio", icon: "portfolio" },
-  { path: "/indicators", label: "Indicators", icon: "indicators" },
+  { path: "/documentsArchive", label: "Documents", icon: "bookshelf", capability: "documents" },
+  { path: "/portfolio", label: "Portfolio", icon: "portfolio", capability: "portfolio" },
+  { path: "/indicators", label: "Indicators", icon: "indicators", capability: "portfolio" },
   { path: "/wine-cellar", label: "Wine cellar", icon: "wine", capability: "wineCellar" },
   { path: "/master-data", label: "Master data", icon: "process", groupStart: true },
   { path: "/housekeeping", label: "Housekeeping", icon: "pages_warning", health: true },

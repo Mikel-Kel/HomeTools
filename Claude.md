@@ -95,6 +95,11 @@ après chaque navigation, au retour au premier plan et toutes les 30 min (au plu
   établi, seul `/api/whoami` part (`proxyFetch`), les pages ne sont pas montées et la navigation attend. Refus du proxy
   (`ENV_*`, `AUTH_INVALID`, `CONFIG_INVALID`), MAJOR différent ou environnement changé : écran bloquant `AppUnavailable.vue`.
   Libellé de l'environnement : barre d'icônes et accueil.
+- Contrat implémenté : 1.10.1. Capacités de domaine (§3.4, absentes = `false`, aucun refus côté proxy) : `wineCellar`
+  (page Wine cellar, section de Master data), `portfolio` (pages Portfolio et Indicators, section Portfolio de Master
+  data), `documents` (page Documents, section Documents de Master data) ; `mobileExpense` : section iPhone de Master data
+  et liaison dans Allocation. `receiptRead` est lu mais ne sert qu'à l'iPhone. Les réglages d'archives restent chargés au
+  démarrage quelle que soit `documents`.
 
 ## Contrat d'échange avec le backend Mac (Housekeeping)
 
