@@ -17,6 +17,8 @@ import {
   setSessionItem,
 } from "@/services/environment/browserStorage";
 
+import { onDailyFilterReset } from "@/services/filters/dailyFilterReset";
+
 /* =========================
    Filtres d'une liste de mouvements
 
@@ -385,6 +387,12 @@ export function useMovementFilters<T extends Movement>(
   }
 
   restore();
+
+  /* Chaque matin : filtres effacés, panneau refermé (dailyFilterReset.ts). */
+  onDailyFilterReset(() => {
+    resetFilters();
+    filtersOpen.value = false;
+  });
 
   watch(
     snapshot,

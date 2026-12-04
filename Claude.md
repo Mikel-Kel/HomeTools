@@ -63,6 +63,11 @@ après chaque navigation, au retour au premier plan et toutes les 30 min (au plu
   refuse) et rangée chiffrée par `src/services/proxy/proxyKeyVault.ts` : base IndexedDB `hometools-vault`, clé AES-GCM
   générée par le navigateur et non exportable, un enregistrement `ht:<envId>:proxy-key` par environnement. Pas de phrase
   secrète (choix de Michel : appareils protégés par leur mot de passe). Pas d'authentification applicative.
+- États des pages (filtres, onglets, présentations) gardés en session (`sessionStorage`, préfixé par l'environnement) :
+  `usePersistentRef`, et les filtres de `useMovementFilters` (Spending, Ledger) et `useTransactionFilters` (Portfolio).
+  Chaque matin (journée à partir de 4 h, choix de Michel), `src/services/filters/dailyFilterReset.ts` efface tout ce
+  stockage et remet les pages montées à leur état initial (inscription par `onDailyFilterReset`) ; contrôle au démarrage,
+  avant chaque navigation, au retour au premier plan et toutes les 5 min. Un nouvel état mémorisé passe par ces outils.
 - Thème : tokens `--positive`, `--negative`, `--warning` dans `src/assets/theme.css`, variantes clair/sombre (`[data-theme="dark"]`).
 - Navigation : liste des pages dans `src/config/navigation.ts`, partagée par le menu de l'accueil et la barre
   d'icônes `AppNavRail.vue` (toutes les pages sauf l'accueil, montée dans `App.vue`). Une nouvelle page s'y ajoute.

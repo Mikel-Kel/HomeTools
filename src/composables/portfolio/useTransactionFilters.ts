@@ -17,6 +17,8 @@ import {
   setSessionItem,
 } from "@/services/environment/browserStorage";
 
+import { onDailyFilterReset } from "@/services/filters/dailyFilterReset";
+
 /* =========================
    Filtres du journal du portefeuille
 
@@ -376,6 +378,12 @@ export function useTransactionFilters(
   }
 
   restore();
+
+  /* Chaque matin : filtres effacés, panneau refermé (dailyFilterReset.ts). */
+  onDailyFilterReset(() => {
+    resetFilters();
+    filtersOpen.value = false;
+  });
 
   watch(
     snapshot,

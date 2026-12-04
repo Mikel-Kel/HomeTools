@@ -115,6 +115,37 @@ export function removeSessionItem(name: string) {
   removeItem("session", name);
 }
 
+/* Efface tout le sessionStorage de l'environnement (remise à zéro quotidienne des filtres). */
+export function clearSessionItems() {
+  const prefix =
+    envStorageKey("");
+
+  if (!prefix) {
+    return;
+  }
+
+  try {
+    const storage =
+      storageOf("session");
+
+    const keys =
+      Array.from(
+        { length: storage.length },
+        (_, index) => storage.key(index)
+      ).filter(
+        (key): key is string =>
+          key !== null &&
+          key.startsWith(prefix)
+      );
+
+    for (const key of keys) {
+      storage.removeItem(key);
+    }
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
 /* =========================
    Migration des clés d'avant le contrat
 

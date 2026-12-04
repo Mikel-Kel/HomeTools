@@ -14,6 +14,7 @@ import { checkAppStatus, startAppStatusWatch } from "@/services/appStatus/appSta
 import { startEnvironmentWatch } from "@/services/environment/environmentGuard";
 import { environment, environmentReady } from "@/services/environment/environmentState";
 import { migrateLegacyBrowserStorage } from "@/services/environment/browserStorage";
+import { checkDailyFilterReset, startDailyFilterResetWatch } from "@/services/filters/dailyFilterReset";
 import { syncStorageBackend } from "@/composables/useStorageBackend";
 import { restoreTheme } from "@/composables/useTheme";
 import PageHeader from "@/components/PageHeader.vue";
@@ -38,6 +39,7 @@ async function prepareEnvironmentStorage() {
 
   restoreTheme();
   syncStorageBackend();
+  checkDailyFilterReset();
 
   try {
     await restoreLocalDirectory();
@@ -96,6 +98,7 @@ async function bootstrap() {
   startEnvironmentWatch();
   startVersionWatch();
   startAppStatusWatch();
+  startDailyFilterResetWatch();
 }
 
 bootstrap();

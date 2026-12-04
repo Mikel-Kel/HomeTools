@@ -10,6 +10,7 @@ import {
 import type { Capabilities } from "@/contracts/environment";
 
 import { checkAppVersion } from "@/services/version/versionGuard";
+import { checkDailyFilterReset } from "@/services/filters/dailyFilterReset";
 import { checkAppStatus } from "@/services/appStatus/appStatusGuard";
 
 import HomeView from "../views/HomeView.vue";
@@ -203,6 +204,9 @@ router.beforeEach(async (to) => {
     connu : la première navigation l'attend.
   */
   await whenEnvironmentReady();
+
+  /* Nouvelle journée : filtres remis à zéro avant de monter la page. */
+  checkDailyFilterReset();
 
   /* Page d'une capacité absente de l'environnement : accueil. */
   const capability =

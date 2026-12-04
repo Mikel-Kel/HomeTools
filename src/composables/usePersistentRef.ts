@@ -9,6 +9,8 @@ import {
   setSessionItem,
 } from "@/services/environment/browserStorage";
 
+import { onDailyFilterReset } from "@/services/filters/dailyFilterReset";
+
 /* =========================
    Filtres conservés pendant la session
 
@@ -22,6 +24,8 @@ import {
    au défaut sinon.
 
    Clés préfixées par l'environnement (browserStorage.ts).
+   Chaque matin, la valeur revient au défaut
+   (dailyFilterReset.ts).
 ========================= */
 
 const PREFIX = "filters.";
@@ -74,6 +78,12 @@ export function usePersistentRef<T>(
       deep: true,
     }
   );
+
+  /* Copie : un défaut objet ou tableau n'est jamais partagé. */
+  onDailyFilterReset(() => {
+    value.value =
+      JSON.parse(JSON.stringify(defaultValue)) as T;
+  });
 
   return value;
 }
