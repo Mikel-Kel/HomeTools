@@ -29,7 +29,15 @@ import {
    Index des archives (archive/index.json), relu dès qu'il
    change : chaque nouvelle version recharge les fichiers
    qu'il désigne, toFile.json et les fichiers d'année.
-   Contrat : src/contracts/archive.ts.
+   Contrat : src/contracts/archive.ts et
+   ../Backend/docs/documents-contract.md (§ 7).
+
+   Première version : tout est lu. Ensuite, seuls les
+   fichiers dont l'updatedAt publié dans l'index diffère de
+   celui de la copie gardée (ou pas encore lus) sont relus,
+   et les années retirées de l'index sont oubliées. Index
+   sans ces dates (plus ancien) : fichiers de foldersUpdated,
+   ou tout si la liste est vide.
 
    Options :
    - ready : configuration chargée (archiveFolders) ; avant,
@@ -119,26 +127,96 @@ export function useArchiveDocuments(
     );
   }
 
+  /* Fichiers désignés par l'index : « toFile » et les années. */
+  function indexBuckets(
+    index: ArchiveIndex
+  ): string[] {
+    return [
+      TO_FILE_BUCKET,
+      ...index.years.map(String),
+    ];
+  }
+
+  /*
+    updatedAt publié pour un fichier ; null : inconnu (index
+    sans dates, ou date manquante).
+  */
+  function publishedDate(
+    index: ArchiveIndex,
+    bucket: string
+  ): string | null {
+    if (index.yearsUpdatedAt === null) {
+      return null;
+    }
+
+    return bucket === TO_FILE_BUCKET
+      ? index.toFileUpdatedAt
+      : index.yearsUpdatedAt[bucket] ?? null;
+  }
+
+  /*
+    updatedAt des fichiers gardés, d'après l'index qui les a
+    fait lire ; null : date inconnue, fichier relu à chaque
+    nouvelle version de l'index.
+  */
+  const loadedDates =
+    new Map<string, string | null>();
+
+  /* Fichiers à relire pour une nouvelle version de l'index. */
+  function bucketsToReload(
+    index: ArchiveIndex
+  ): string[] {
+    const buckets =
+      indexBuckets(index);
+
+    if (index.yearsUpdatedAt === null) {
+      const updated =
+        index.foldersUpdated.filter(
+          bucket =>
+            buckets.includes(bucket)
+        );
+
+      return updated.length > 0
+        ? updated
+        : buckets;
+    }
+
+    return buckets.filter(bucket => {
+      const date =
+        publishedDate(index, bucket);
+
+      return (
+        date === null ||
+        !loadedDates.has(bucket) ||
+        loadedDates.get(bucket) !== date
+      );
+    });
+  }
+
   /*
     Lecture complète (première version de l’index), ou
-    partielle : seuls les fichiers republiés par le dernier
-    classement (foldersUpdated) sont relus.
+    partielle : seuls les fichiers à relire le sont, les
+    autres documents gardés sauf ceux des années retirées.
+    Échec d'une lecture partielle : copie gardée, fichiers
+    relus à la version suivante de l'index.
   */
   async function load(
     index: ArchiveIndex,
     partial: boolean
   ) {
+    const kept =
+      indexBuckets(index);
+
     const buckets =
       partial
-        ? index.foldersUpdated.filter(
-            bucket =>
-              bucket === TO_FILE_BUCKET ||
-              /^\d{4}$/.test(bucket)
-          )
-        : [
-            TO_FILE_BUCKET,
-            ...index.years.map(String),
-          ];
+        ? bucketsToReload(index)
+        : kept;
+
+    for (const bucket of [...loadedDates.keys()]) {
+      if (!kept.includes(bucket)) {
+        loadedDates.delete(bucket);
+      }
+    }
 
     if (!partial) {
       itemsLoading.value =
@@ -161,6 +239,9 @@ export function useArchiveDocuments(
           ? [
               ...items.value.filter(
                 item =>
+                  kept.includes(
+                    item.sourceBucket
+                  ) &&
                   !buckets.includes(
                     item.sourceBucket
                   )
@@ -168,6 +249,13 @@ export function useArchiveDocuments(
               ...loadedItems,
             ]
           : loadedItems;
+
+      for (const bucket of buckets) {
+        loadedDates.set(
+          bucket,
+          publishedDate(index, bucket)
+        );
+      }
 
       loaded.value =
         true;
@@ -179,6 +267,13 @@ export function useArchiveDocuments(
         "Archive loading failed",
         err
       );
+
+      for (const bucket of buckets) {
+        loadedDates.set(
+          bucket,
+          null
+        );
+      }
 
       if (!partial) {
         itemsError.value =
@@ -214,8 +309,7 @@ export function useArchiveDocuments(
 
       const partial =
         loaded.value &&
-        loadedIndex !== null &&
-        index.foldersUpdated.length > 0;
+        loadedIndex !== null;
 
       loadedIndex =
         index;
@@ -250,6 +344,8 @@ export function useArchiveDocuments(
 
         loadedIndex =
           null;
+
+        loadedDates.clear();
 
         items.value =
           [];

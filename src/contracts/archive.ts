@@ -46,18 +46,56 @@ function objects(
    archive/index.json
 
      { "updatedAt": "…", "totalCount": 9963,
-       "toFile": { "count": 9 },
+       "toFile": { "count": 9, "updatedAt": "…" },
        "years": [2026, 2025, …],
+       "yearsUpdatedAt": { "2026": "…", "2025": "…" },
        "foldersUpdated": ["2026", "toFile"] }
 
+   yearsUpdatedAt et toFile.updatedAt (contrat 2.1) :
+   updatedAt de chaque fichier, à l’identique ; un fichier
+   dont la date change est à relire (§ 7). null : index
+   plus ancien, sans ces dates.
+
    foldersUpdated : fichiers republiés par le dernier
-   classement ; absent ou vide = tout relire.
+   classement ; absent ou vide = tout relire. Repli pour un
+   index sans yearsUpdatedAt.
 ========================= */
 
 export interface ArchiveIndex {
   updatedAt: string | null;
   years: number[];
+  yearsUpdatedAt: Record<string, string> | null;
+  toFileUpdatedAt: string | null;
   foldersUpdated: string[];
+}
+
+function readYearsUpdatedAt(
+  value: unknown
+): Record<string, string> | null {
+  const dates =
+    asObject(value);
+
+  if (!dates) {
+    return null;
+  }
+
+  const result: Record<string, string> =
+    {};
+
+  for (const [year, date] of Object.entries(dates)) {
+    const updatedAt =
+      asString(date);
+
+    if (
+      /^\d{4}$/.test(year) &&
+      updatedAt
+    ) {
+      result[year] =
+        updatedAt;
+    }
+  }
+
+  return result;
 }
 
 export function readArchiveIndex(
@@ -75,12 +113,25 @@ export function readArchiveIndex(
         .map(year => asNumber(year, Number.NaN))
         .filter(year => Number.isInteger(year)),
 
+    yearsUpdatedAt:
+      readYearsUpdatedAt(index?.yearsUpdatedAt),
+
+    toFileUpdatedAt:
+      asString(asObject(index?.toFile)?.updatedAt) || null,
+
     foldersUpdated:
       asArray(index?.foldersUpdated)
         .map(folder => asString(folder))
         .filter(Boolean),
   };
 }
+
+/*
+  Tag de documents réservé, masqué dans Bills tant qu’aucun
+  tag n’est choisi dans le filtre (contrat
+  ../Backend/docs/documents-contract.md, § 5.3).
+*/
+export const BILLS_HIDDEN_TAG_ID = 7;
 
 /* =========================
    Documents

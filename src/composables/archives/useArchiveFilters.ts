@@ -8,6 +8,7 @@ import { usePersistentRef } from "@/composables/usePersistentRef";
 import { useArchivePayDates } from "@/composables/archives/useArchivePayDates";
 
 import {
+  BILLS_HIDDEN_TAG_ID,
   TO_FILE_FOLDER,
   type ArchiveItem,
 } from "@/contracts/archive";
@@ -19,6 +20,8 @@ import {
    date de paiement et trimestre (Bills), tags et recherche
    (partie, Description, Additional info), gardés en
    session (usePersistentRef « archives.* »).
+   Dans Bills sans tag choisi, le tag réservé est masqué
+   (BILLS_HIDDEN_TAG_ID, contrat des documents § 5.3).
    Documents filtrés triés du plus récent au plus ancien.
 
    Options :
@@ -243,7 +246,9 @@ export function useArchiveFilters(
                 .length === 0
             ) {
               if (
-                itemTags.includes(7)
+                itemTags.includes(
+                  BILLS_HIDDEN_TAG_ID
+                )
               ) {
                 return false;
               }
