@@ -1,34 +1,34 @@
 {
   "contractVersion": "1.2.0",
   "identities": {
-    "100.64.0.1":     { "env": "hometools", "device": "airmike",       "kind": "mac", "isServer": true },
-    "100.64.0.2":     { "env": "hometools", "device": "iPad Michel",   "kind": "ios" },
+    "100.64.0.1":     { "env": "hometools", "device": "Mac serveur",   "kind": "mac", "isServer": true },
+    "100.64.0.2":     { "env": "hometools", "device": "iPad Sam",      "kind": "ios" },
     "100.64.0.3":     { "env": "hometools", "device": "iPhone Alex",   "kind": "ios", "owner": "alex" }
   },
   "environments": {
     "hometools": {
       "label": "HomeTools",
       "enabled": true,
-      "baseDir": "/Users/Michel/Documents (Home)/30 - Finances/HomeTools",
+      "baseDir": "/Users/<utilisateur>/HomeTools/hometools",
       "appParameters": "settings/AppParameters.json",
       "mysql": { "schema": "Home", "user": "<utilisateur MySQL actuel>" },
-      "s3": { "dataBucket": "hometools-prod", "archivesBucket": "archives-prod", "prefix": "",
+      "s3": { "dataBucket": "<bucket data de hometools>", "archivesBucket": "<bucket archives de hometools>", "prefix": "",
               "endpoint": "https://<endpoint Object Storage>", "awsProfile": "<profil AWS CLI>" },
       "events": {},
-      "localArchive": { "root": "/Users/Michel/Documents (Home)/10 - Archives" },
-      "capabilities": { "localArchive": true, "card24": true, "wineCellar": true, "mobileExpense": true, "receiptRead": true },
+      "localArchive": { "root": "/Users/<utilisateur>/Archives" },
+      "capabilities": { "localArchive": true, "card24": true, "wineCellar": true, "mobileExpense": true, "receiptRead": true, "portfolio": true, "documents": true },
       "jobs": ["<à compléter après inventaire des jobs Housekeeping>"]
     },
     "fantoine": {
       "label": "Fantoine",
       "enabled": false,
-      "baseDir": "/Users/Michel/Documents (Home)/30 - Finances/HomeTools-Fantoine",
+      "baseDir": "/Users/<utilisateur>/HomeTools/fantoine",
       "appParameters": "AppParameters.json",
-      "mysql": { "schema": "Fantoine", "user": "fantoine" },
-      "s3": { "dataBucket": "fantoine-prod", "archivesBucket": "fantoine-archives", "prefix": "",
+      "mysql": { "schema": "Fantoine", "user": "<utilisateur MySQL dédié>" },
+      "s3": { "dataBucket": "<bucket data de fantoine>", "archivesBucket": "<bucket archives de fantoine>", "prefix": "",
               "endpoint": "https://<endpoint Object Storage>", "awsProfile": "<profil AWS CLI>" },
       "events": {},
-      "capabilities": { "localArchive": false, "card24": false, "wineCellar": false, "mobileExpense": false, "receiptRead": false },
+      "capabilities": { "localArchive": false, "card24": false, "wineCellar": false, "mobileExpense": false, "receiptRead": false, "portfolio": false, "documents": true },
       "jobs": []
     }
   }

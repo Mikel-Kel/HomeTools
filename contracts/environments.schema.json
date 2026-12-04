@@ -97,7 +97,9 @@
             "card24": { "type": "boolean", "default": false },
             "wineCellar": { "type": "boolean", "default": false },
             "mobileExpense": { "type": "boolean", "default": false },
-            "receiptRead": { "type": "boolean", "default": false }
+            "receiptRead": { "type": "boolean", "default": false },
+            "portfolio": { "type": "boolean", "default": false },
+            "documents": { "type": "boolean", "default": false }
           }
         },
         "jobs": {
