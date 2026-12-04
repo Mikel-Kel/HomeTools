@@ -29,8 +29,12 @@ import {
    Types de titres (version 1.1, ajouts) : securityTypes,
    triés par sortOrder puis libellé, avec leur nombre de
    titres ; securityTypeId de chaque titre. Un fichier
-   antérieur donne une liste vide et un type à null. La
-   répartition des positions par type est faite par la PWA.
+   antérieur donne une liste vide et un type à null.
+
+   Version 1.2 : totals de chaque type = sous-total de ses
+   positions ouvertes, calculé par le Mac (weight liquidités
+   comprises, comme une position) ; null pour un type sans
+   position ouverte ou dans un fichier antérieur.
 
    - Change : CHF pour 1 unité de devise ; pour le CHF, fx = 1,
      fxDate et fxSource à null.
@@ -113,6 +117,18 @@ export interface PortfolioSecurityType {
 
   /* Nombre de titres du type : un type utilisé ne peut pas être supprimé. */
   securityCount: number;
+
+  /* Sous-total des positions ouvertes (version 1.2) ; null : aucune position ou fichier antérieur. */
+  totals: PortfolioSecurityTypeTotals | null;
+}
+
+export interface PortfolioSecurityTypeTotals {
+  positions: number;
+  valueChf: number;
+  weight: number;
+  priceEffectChf: number;
+  fxEffectChf: number;
+  unrealizedChf: number;
 }
 
 export interface PortfolioSecurity {
@@ -416,6 +432,27 @@ function readSecurityType(
     label: asString(row.label),
     sortOrder: asNumber(row.sortOrder),
     securityCount: asNumber(asObject(row.usage)?.securities),
+    totals: readSecurityTypeTotals(row.totals),
+  };
+}
+
+function readSecurityTypeTotals(
+  value: unknown
+): PortfolioSecurityTypeTotals | null {
+  const totals =
+    asObject(value);
+
+  if (!totals) {
+    return null;
+  }
+
+  return {
+    positions: asNumber(totals.positions),
+    valueChf: asNumber(totals.valueChf),
+    weight: asNumber(totals.weight),
+    priceEffectChf: asNumber(totals.priceEffectChf),
+    fxEffectChf: asNumber(totals.fxEffectChf),
+    unrealizedChf: asNumber(totals.unrealizedChf),
   };
 }
 

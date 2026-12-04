@@ -185,9 +185,19 @@ interface PositionGroup {
   positions: PortfolioPosition[];
   valueChf: number;
   weight: number;
+
+  /* P&L latent du type, publié par le Mac (null : non publié, jamais calculé ici). */
+  unrealizedChf: number | null;
 }
 
-/* Types dans l'ordre publié, puis titres sans type ; un seul groupe sans titre typé (fichier antérieur aux types). */
+/*
+  Types dans l'ordre publié, puis titres sans type ; un seul
+  groupe sans titre typé (fichier antérieur aux types).
+  Sous-totaux publiés par le Mac (totals, version 1.2) ;
+  repli sur la somme des positions pour un fichier antérieur
+  et pour les groupes sans type publié (valeur et poids
+  seulement).
+*/
 const positionGroups =
   computed<PositionGroup[]>(() => {
     const value =
@@ -227,12 +237,21 @@ const positionGroups =
         const positions =
           groups.get(typeId)!;
 
+        const totals =
+          value.securityTypes.find(type => type.securityTypeId === typeId)?.totals ?? null;
+
         return {
           key: String(typeId),
           label,
           positions,
-          valueChf: Math.round(positions.reduce((sum, position) => sum + position.valueChf * 100, 0)) / 100,
-          weight: positions.reduce((sum, position) => sum + position.weight, 0),
+          valueChf:
+            totals?.valueChf ??
+            Math.round(positions.reduce((sum, position) => sum + position.valueChf * 100, 0)) / 100,
+          weight:
+            totals?.weight ??
+            positions.reduce((sum, position) => sum + position.weight, 0),
+          unrealizedChf:
+            totals?.unrealizedChf ?? null,
         };
       });
   });
@@ -265,6 +284,7 @@ const displayedGroups =
           positions: positionGroups.value.flatMap(group => group.positions),
           valueChf: 0,
           weight: 0,
+          unrealizedChf: null,
         }]
   );
 
@@ -503,9 +523,17 @@ function warningText(
             >
               <tbody v-if="showTypeHeaders">
                 <tr class="type-row">
-                  <td colspan="4">
+                  <td colspan="3">
                     {{ group.label }}
                     <span class="type-count">({{ group.positions.length }})</span>
+                  </td>
+                  <td
+                    class="number"
+                    :class="group.unrealizedChf === null ? '' : amountClass(group.unrealizedChf)"
+                  >
+                    <template v-if="group.unrealizedChf !== null">
+                      CHF {{ formatAmount(group.unrealizedChf, { showPlus: true }) }}
+                    </template>
                   </td>
                   <td class="number">{{ formatAmount(group.valueChf) }}</td>
                   <td class="number">{{ formatWeight(group.weight) }}</td>
