@@ -37,6 +37,10 @@ import { formatDate } from "@/utils/dateFormat";
    compensation (choix de Michel), détail par compte dans
    l'info-bulle ; ouvre Spending.
 
+   Section « Follow-up » : allocations « To be reimbursed »
+   (toutes années, calculées par le Mac), nombre, total et
+   date de la plus ancienne, liste dans l'info-bulle.
+
    Montant estimé (facture pas encore classée, prochaine
    facture) ou solde sans relevé (report ou aucun) : en
    italique, comme dans le Ledger.
@@ -145,6 +149,21 @@ const unallocatedTitle =
       ),
       "Absolute amounts, no netting. Click to open Spending.",
     ].join("\n")
+  );
+
+const toBeReimbursed =
+  computed(() =>
+    indicators.data.value?.toBeReimbursed ?? null
+  );
+
+const toBeReimbursedTitle =
+  computed(() =>
+    (toBeReimbursed.value?.items ?? [])
+      .map(item =>
+        `${formatDate(item.valueDate, "text")}: ${formatAmount(item.amount)}` +
+        (item.comment ? ` — ${item.comment}` : "")
+      )
+      .join("\n")
   );
 
 async function openSpending() {
@@ -329,6 +348,43 @@ const cardsTitle =
 
       <span class="indicator-amount">
         {{ formatAmount(unallocated.absoluteAmount) }}
+      </span>
+    </div>
+  </div>
+
+  <!-- FOLLOW-UP -->
+
+  <div
+    v-if="toBeReimbursed"
+    class="indicator-section"
+  >
+    <div class="indicator-header indicator-grid">
+      <span class="col-title-left">
+        Follow-up
+      </span>
+
+      <span>CHF</span>
+    </div>
+
+    <div
+      class="indicator-row indicator-grid"
+      :title="toBeReimbursedTitle"
+    >
+      <span class="indicator-label">
+        To be reimbursed
+
+        <span class="indicator-hint">
+          {{
+            toBeReimbursed.count
+              ? `${toBeReimbursed.count} allocation${toBeReimbursed.count === 1 ? "" : "s"}` +
+                (toBeReimbursed.oldestDate ? ` since ${formatDate(toBeReimbursed.oldestDate, "text")}` : "")
+              : "none"
+          }}
+        </span>
+      </span>
+
+      <span class="indicator-amount">
+        {{ formatAmount(toBeReimbursed.totalChf) }}
       </span>
     </div>
   </div>

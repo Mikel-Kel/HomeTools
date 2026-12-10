@@ -13,7 +13,7 @@ import {
    settings/homeIndicators.json : indicateurs de l'accueil
 
    Contrat complet : ../Backend/docs/home-indicators-contract.md
-   (version 1.1). Écrit par home_indicators.py à la fin de chaque
+   (version 1.2). Écrit par home_indicators.py à la fin de chaque
    export du ledger (après un import, la nuit) ; le Mac calcule
    tout, la PWA affiche seulement.
 
@@ -40,13 +40,22 @@ import {
                          "amountChf": 0 | null,
                          "paymentDate": "…" } ],
              "nextChf": 0, "totalChf": 0,
-             "incomplete": false } ] } }
+             "incomplete": false } ] },
+       "followUp": { "toBeReimbursed": {
+         "count": 0, "totalChf": 0, "oldestDate": "…" | null,
+         "items": [ { "valueDate": "…", "amount": 0,
+                      "comment": "…" } ] } } }
 
    Montants des cartes positifs (ce qui est dû). due : facture
    de lastBillDate pas encore payée (classée dans les archives,
    sinon estimée) ; next : prochaine facture estimée, nextChf
    et nextTotalChf (1.1) en CHF, mises en avant par l'accueil. amountChf
    et balanceChf null : devise sans cours, total incomplet.
+
+   followUp.toBeReimbursed (1.2) : allocations au tag réservé
+   « To be reimbursed », toutes années, de la plus ancienne à la
+   plus récente (montant positif pour une dépense) ; absente
+   d'un fichier plus ancien : aucune.
 
    Une version autre que 1 rend le fichier invalide.
 ========================= */
@@ -99,11 +108,54 @@ export interface HomeIndicatorTotal<T> {
   items: T[];
 }
 
+export interface ReimbursementItem {
+  valueDate: string;
+  amount: number;
+  comment: string;
+}
+
+export interface ToBeReimbursed {
+  count: number;
+  totalChf: number;
+  oldestDate: string | null;
+  items: ReimbursementItem[];
+}
+
 export interface HomeIndicators {
   updatedAt: string | null;
   accounts: HomeIndicatorTotal<HomeAccountBalance>;
   cards: HomeIndicatorTotal<HomeCard> & {
     nextTotalChf: number;
+  };
+  toBeReimbursed: ToBeReimbursed | null;
+}
+
+function readToBeReimbursed(
+  value: unknown
+): ToBeReimbursed | null {
+  const section =
+    asObject(value);
+
+  if (!section) {
+    return null;
+  }
+
+  return {
+    count:
+      asNumber(section.count),
+
+    totalChf:
+      asNumber(section.totalChf),
+
+    oldestDate:
+      asString(section.oldestDate) || null,
+
+    items:
+      objects(section.items).map(item => ({
+        valueDate: asString(item.valueDate),
+        amount: asNumber(item.amount),
+        comment: asString(item.comment),
+      })),
   };
 }
 
@@ -221,5 +273,10 @@ export function readHomeIndicators(
       nextTotalChf:
         asNumber(asObject(root.cards)?.nextTotalChf),
     },
+
+    toBeReimbursed:
+      readToBeReimbursed(
+        asObject(root.followUp)?.toBeReimbursed
+      ),
   };
 }

@@ -196,7 +196,7 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   `…_BATCH.json`) dans Rules. `allocRule` des types d'opération n'est plus lu ni envoyé (§ 27).
 
 - Indicateurs de l'accueil (`HomeIndicators.vue`, `src/components/home/`, au-dessus des marchés) : contrat
-  `../Backend/docs/home-indicators-contract.md` en version 1.1, lecteur `src/contracts/homeIndicators.ts`, fichier
+  `../Backend/docs/home-indicators-contract.md` en version 1.2, lecteur `src/contracts/homeIndicators.ts`, fichier
   `settings/homeIndicators.json` (facultatif) écrit par le Mac à chaque export du ledger. Soldes des comptes actifs
   hors cartes et total en CHF ; par carte de crédit (règle `creditCards` d'`AppParameters.json`, lue par le Mac
   seulement), facture due (classée, sinon estimée) et prochaine facture estimée, par devise, et total en CHF.
@@ -206,6 +206,9 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   Troisième ligne « To allocate » (choix de Michel) : tirée de `spending/spending.json` (même fichier que Spending,
   toujours à jour), nombre de mouvements et somme des montants en valeur absolue, sans compensation ; détail par
   compte dans l'info-bulle, clic vers Spending. Seule somme faite par la PWA dans ce bloc.
+  Section « Follow-up » (contrat 1.2, `followUp.toBeReimbursed`) : allocations au tag réservé 2 « To be reimbursed »,
+  toutes années, nombre, total et date de la plus ancienne, liste dans l'info-bulle ; recalculées par le Mac aussi
+  après une release ou une ré-allocation (`exportLedger` en `MARK`).
 
 - Indicateurs (nouvelle page, en cours) : contrat d'échange dans `../Backend/docs/indicators-contract.md`
   (exports `indicators/indicators.json` et `values-<famille>.json`, événements `PWA-IND_…`).
@@ -295,7 +298,10 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   1. soldes des comptes bancaires (cartes de crédit comprises) — fait (contrat des indicateurs de l'accueil, v1) ;
   2. prochaines factures attendues des émetteurs de cartes de crédit — couvert par le point 1 ;
   3. somme des mouvements non alloués (comme Spending, en valeur absolue, sans compensation) — fait (« To allocate ») ;
-  4. somme des allocations « To be reimbursed » (demande un nouveau filtre dans Follow-up) ;
+  4. somme des allocations « To be reimbursed » (tag `Acc` 2, réservé ; une fois remboursée, la dépense passe au
+     tag 3 « Reimbursed », comme le remboursement) : nettoyage du 2026-12-10 (tags 2 antérieurs à 2026 retirés, choix
+     de Michel) ; ligne de l'accueil calculée par le Mac sur toutes les années, puis, en seconde étape, une vue dédiée
+     dans Follow-up, indépendante des années ;
   5. écart éventuel entre transferts entrants et sortants ;
   6. idem pour les flux hors bilan (Off B/S) entrants et sortants ;
   7. synthèse des dépenses hors budget ;
