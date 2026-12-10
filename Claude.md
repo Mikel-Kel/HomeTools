@@ -195,6 +195,15 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   filtre « To review », « Apply » de l'allocation de l'historique) et suppression groupée (`RULES_DELETED`,
   `…_BATCH.json`) dans Rules. `allocRule` des types d'opération n'est plus lu ni envoyé (§ 27).
 
+- Indicateurs de l'accueil (`HomeIndicators.vue`, `src/components/home/`, au-dessus des marchés) : contrat
+  `../Backend/docs/home-indicators-contract.md` en version 1.1, lecteur `src/contracts/homeIndicators.ts`, fichier
+  `settings/homeIndicators.json` (facultatif) écrit par le Mac à chaque export du ledger. Soldes des comptes actifs
+  hors cartes et total en CHF ; par carte de crédit (règle `creditCards` d'`AppParameters.json`, lue par le Mac
+  seulement), facture due (classée, sinon estimée) et prochaine facture estimée, par devise, et total en CHF.
+  Section « Bank balances » sur deux lignes (choix de Michel) : « Banking accounts » (total en CHF) et « Credit cards »
+  (prochaines factures, `nextTotalChf`, et leur échéance ; la facture déjà émise n'est que dans le détail), détail
+  par compte et par carte dans l'info-bulle. Aucun calcul dans la PWA ; estimations et soldes sans relevé en italique.
+
 - Indicateurs (nouvelle page, en cours) : contrat d'échange dans `../Backend/docs/indicators-contract.md`
   (exports `indicators/indicators.json` et `values-<famille>.json`, événements `PWA-IND_…`).
 
@@ -278,6 +287,21 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   - Mouvement à allouer : ouvre Allocation avec `?from=ledger` (retour au Ledger).
 
 ## Points ouverts connus
+
+- Indicateurs de l'accueil, à côté du résumé des marchés (demande de Michel du 2026-12-10, dans l'ordre) :
+  1. soldes des comptes bancaires (cartes de crédit comprises) — fait (contrat des indicateurs de l'accueil, v1) ;
+  2. prochaines factures attendues des émetteurs de cartes de crédit — couvert par le point 1 ;
+  3. somme des mouvements non alloués (comme Spending, en valeur absolue, sans compensation) ;
+  4. somme des allocations « To be reimbursed » (demande un nouveau filtre dans Follow-up) ;
+  5. écart éventuel entre transferts entrants et sortants ;
+  6. idem pour les flux hors bilan (Off B/S) entrants et sortants ;
+  7. synthèse des dépenses hors budget ;
+  8. prochains services des véhicules ;
+  9. prochains contrôles des véhicules (SAN) ;
+  10. vins à boire, et à boire dans les 12 prochains mois.
+- Solde des cartes de crédit dans le Ledger (à étudier plus tard, demande de Michel du 2026-12-10) : l'ancrer sur le
+  modèle des factures de l'indicateur de l'accueil (date de facture, factures archivées, paiements) plutôt que sur le
+  report manuel `998` (« carried »).
 
 - Gestion des comptes et des banques dans Master data (à faire plus tard) : libellés, ordre `SeqNb`, statut.
 - Échéance d'une facture (à faire plus tard) : la QR-facture n'a pas de champ d'échéance, seulement parfois des

@@ -138,6 +138,7 @@ const {
 
 import AppTitle from "@/components/AppTitle.vue";
 import AppIcon from "@/components/AppIcon.vue";
+import HomeIndicators from "@/components/home/HomeIndicators.vue";
 
 /* =========================
    App version
@@ -508,6 +509,10 @@ function performanceClass(
       <!-- RIGHT -->
 
       <div class="home-right">
+        <!-- KEY INDICATORS (soldes, cartes de crédit) -->
+
+        <HomeIndicators />
+
         <!-- MARKETS -->
 
         <div
@@ -989,7 +994,7 @@ function performanceClass(
 
 .summary-section +
 .summary-section {
-  margin-top: 18px;
+  margin-top: 24px;
 }
 
 .summary-header-grid,
@@ -1007,17 +1012,29 @@ function performanceClass(
   gap: 12px;
 }
 
+/*
+  Titre de section distinct des lignes : petites capitales
+  dans la couleur principale, rangée d'en-tête soulignée.
+  Même présentation dans HomeIndicators.vue.
+*/
 .summary-header-grid {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+
+  border-bottom:
+    1px solid
+    var(--primary);
 
   font-size: 0.75rem;
   color: var(--text-soft);
 }
 
 .col-title-left {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary);
 }
 
 .summary-header-grid

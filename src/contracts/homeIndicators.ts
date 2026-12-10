@@ -1,0 +1,225 @@
+import {
+  asArray,
+  asBoolean,
+  asNullableNumber,
+  asNumber,
+  asObject,
+  asString,
+  ContractError,
+  type JsonObject,
+} from "@/contracts/read";
+
+/* =========================
+   settings/homeIndicators.json : indicateurs de l'accueil
+
+   Contrat complet : ../Backend/docs/home-indicators-contract.md
+   (version 1.1). Écrit par home_indicators.py à la fin de chaque
+   export du ledger (après un import, la nuit) ; le Mac calcule
+   tout, la PWA affiche seulement.
+
+     { "version": 1, "updatedAt": "…",
+       "rates": { "date": "…", "chfPer": { "EUR": 0.93 } },
+       "accounts": { "totalChf": 0, "incomplete": false,
+         "items": [
+           { "accountId": 15, "label": "…", "bank": "…",
+             "seq": 0 | null, "currency": "CHF",
+             "balance": 0, "balanceDate": "…" | null,
+             "balanceSource": "statement" | "carried" | "none",
+             "balanceChf": 0 | null } ] },
+       "cards": { "nextTotalChf": 0, "totalChf": 0,
+         "incomplete": false,
+         "items": [
+           { "accountId": 16, "label": "…", "bank": "…",
+             "seq": 1 | null,
+             "lastBillDate": "…", "nextBillDate": "…",
+             "due": [ { "currency": "CHF", "amount": 0,
+                        "amountChf": 0 | null,
+                        "paymentDate": "…",
+                        "source": "archive" | "estimate" } ],
+             "next": [ { "currency": "CHF", "amount": 0,
+                         "amountChf": 0 | null,
+                         "paymentDate": "…" } ],
+             "nextChf": 0, "totalChf": 0,
+             "incomplete": false } ] } }
+
+   Montants des cartes positifs (ce qui est dû). due : facture
+   de lastBillDate pas encore payée (classée dans les archives,
+   sinon estimée) ; next : prochaine facture estimée, nextChf
+   et nextTotalChf (1.1) en CHF, mises en avant par l'accueil. amountChf
+   et balanceChf null : devise sans cours, total incomplet.
+
+   Une version autre que 1 rend le fichier invalide.
+========================= */
+
+export const HOME_INDICATORS_FOLDER = "settings";
+export const HOME_INDICATORS_FILE = "homeIndicators.json";
+
+const HOME_INDICATORS_VERSION = 1;
+
+export type BalanceSource =
+  | "statement"
+  | "carried"
+  | "none";
+
+export interface HomeAccountBalance {
+  accountId: number;
+  label: string;
+  bank: string;
+  currency: string;
+  balance: number;
+  balanceDate: string | null;
+  balanceSource: BalanceSource;
+  balanceChf: number | null;
+}
+
+export interface CardBillLine {
+  currency: string;
+  amount: number;
+  amountChf: number | null;
+  paymentDate: string | null;
+  estimated: boolean;
+}
+
+export interface HomeCard {
+  accountId: number;
+  label: string;
+  bank: string;
+  lastBillDate: string | null;
+  nextBillDate: string | null;
+  due: CardBillLine[];
+  next: CardBillLine[];
+  nextChf: number;
+  totalChf: number;
+  incomplete: boolean;
+}
+
+export interface HomeIndicatorTotal<T> {
+  totalChf: number;
+  incomplete: boolean;
+  items: T[];
+}
+
+export interface HomeIndicators {
+  updatedAt: string | null;
+  accounts: HomeIndicatorTotal<HomeAccountBalance>;
+  cards: HomeIndicatorTotal<HomeCard> & {
+    nextTotalChf: number;
+  };
+}
+
+function objects(
+  value: unknown
+): JsonObject[] {
+  return asArray(value)
+    .map(asObject)
+    .filter(
+      (item): item is JsonObject =>
+        item !== null
+    );
+}
+
+function readBalanceSource(
+  value: unknown
+): BalanceSource {
+  return value === "statement" ||
+    value === "carried"
+    ? value
+    : "none";
+}
+
+function readBillLines(
+  value: unknown,
+  estimatedByDefault: boolean
+): CardBillLine[] {
+  return objects(value).map(line => ({
+    currency:
+      asString(line.currency),
+
+    amount:
+      asNumber(line.amount),
+
+    amountChf:
+      asNullableNumber(line.amountChf),
+
+    paymentDate:
+      asString(line.paymentDate) || null,
+
+    estimated:
+      estimatedByDefault ||
+      line.source !== "archive",
+  }));
+}
+
+function readSection<T>(
+  value: unknown,
+  readItem: (item: JsonObject) => T
+): HomeIndicatorTotal<T> {
+  const section =
+    asObject(value);
+
+  return {
+    totalChf:
+      asNumber(section?.totalChf),
+
+    incomplete:
+      asBoolean(section?.incomplete),
+
+    items:
+      objects(section?.items).map(readItem),
+  };
+}
+
+export function readHomeIndicators(
+  raw: unknown
+): HomeIndicators {
+  const root =
+    asObject(raw);
+
+  if (root?.version !== HOME_INDICATORS_VERSION) {
+    throw new ContractError(
+      HOME_INDICATORS_FILE,
+      `version ${String(root?.version)} not supported (expected ${HOME_INDICATORS_VERSION})`
+    );
+  }
+
+  return {
+    updatedAt:
+      asString(root.updatedAt) || null,
+
+    accounts:
+      readSection(
+        root.accounts,
+        (item): HomeAccountBalance => ({
+          accountId: asNumber(item.accountId),
+          label: asString(item.label),
+          bank: asString(item.bank),
+          currency: asString(item.currency),
+          balance: asNumber(item.balance),
+          balanceDate: asString(item.balanceDate) || null,
+          balanceSource: readBalanceSource(item.balanceSource),
+          balanceChf: asNullableNumber(item.balanceChf),
+        })
+      ),
+
+    cards: {
+      ...readSection(
+        root.cards,
+        (item): HomeCard => ({
+          accountId: asNumber(item.accountId),
+          label: asString(item.label),
+          bank: asString(item.bank),
+          lastBillDate: asString(item.lastBillDate) || null,
+          nextBillDate: asString(item.nextBillDate) || null,
+          due: readBillLines(item.due, false),
+          next: readBillLines(item.next, true),
+          nextChf: asNumber(item.nextChf),
+          totalChf: asNumber(item.totalChf),
+          incomplete: asBoolean(item.incomplete),
+        })
+      ),
+
+      nextTotalChf:
+        asNumber(asObject(root.cards)?.nextTotalChf),
+    },
+  };
+}
