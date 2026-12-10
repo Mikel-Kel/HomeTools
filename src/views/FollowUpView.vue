@@ -5,7 +5,7 @@ import {
   watch,
 } from "vue";
 
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
@@ -26,6 +26,7 @@ import { useRemoteJson } from "@/composables/useRemoteJson";
 import { useAppBootstrap } from "@/composables/useAppBootstrap";
 import { useCategories } from "@/composables/useCategories";
 import { useAllocationTags } from "@/composables/allocations/useAllocationTags";
+import { TO_BE_REIMBURSED_TAG_ID } from "@/contracts/allocationTags";
 import { useAppParameters } from "@/composables/useAppParameters";
 
 import {
@@ -200,8 +201,40 @@ const analysisScope =
 const labelFilter =
   usePersistentRef("followUp.labelFilter", "");
 
-const pendingOnly =
-  usePersistentRef("followUp.pendingOnly", false);
+/*
+  Vue « To be reimbursed » : allocations au tag réservé, toutes
+  catégories et toutes années, comme une recherche
+  transversale ; année, période, nature, off-budget,
+  catégories et tags n'y jouent plus (réglages grisés).
+  Ouverte aussi par l'accueil (?filter=toBeReimbursed).
+*/
+const toBeReimbursedOnly =
+  usePersistentRef("followUp.toBeReimbursed", false);
+
+const route =
+  useRoute();
+
+/* Demande de l'accueil : vue activée, puis adresse nettoyée. */
+watch(
+  () => route.query.filter,
+
+  filter => {
+    if (filter !== "toBeReimbursed") {
+      return;
+    }
+
+    toBeReimbursedOnly.value =
+      true;
+
+    void router.replace({
+      query: {},
+    });
+  },
+
+  {
+    immediate: true,
+  }
+);
 
 /*
   Tags retenus pour les allocations : vide = tous.
@@ -922,9 +955,9 @@ const items =
 ========================= */
 
 /*
-  Le libellé recherché, les tags et le filtre Pending
-  portent sur les allocations, jamais sur les libellés de
-  catégories.
+  Le libellé recherché, les tags et la vue « To be
+  reimbursed » portent sur les allocations, jamais sur les
+  libellés de catégories.
 
   - Sous-catégorie sélectionnée : le détail par mois
     est filtré.
@@ -934,7 +967,7 @@ const items =
 */
 const allocationSearchActive =
   computed(() =>
-    pendingOnly.value ||
+    toBeReimbursedOnly.value ||
     tagFilter.value.length > 0 ||
     normalizeText(
       labelFilter.value
@@ -944,8 +977,11 @@ const allocationSearchActive =
 const crossSearchActive =
   computed(() =>
     allocationSearchActive.value &&
-    selectedSubCategory.value ===
-      null
+    (
+      selectedSubCategory.value ===
+        null ||
+      toBeReimbursedOnly.value
+    )
   );
 
 /* =========================
@@ -968,7 +1004,7 @@ function resetFilters() {
   labelFilter.value =
     "";
 
-  pendingOnly.value =
+  toBeReimbursedOnly.value =
     false;
 
   tagFilter.value =
@@ -1359,18 +1395,21 @@ const allocatedColumnLabel =
 
 /*
   FollowUpDetails est toujours monté : il n’affiche le
-  détail que pour une sous-catégorie ou une recherche,
-  mais il fournit en permanence le nombre d’écritures en
-  pending du périmètre courant.
+  détail que pour une sous-catégorie ou une recherche.
 
-  Sans catégorie sélectionnée, ce périmètre est celui des
-  catégories visibles avec les filtres courants.
+  Sans catégorie sélectionnée, le périmètre est celui des
+  catégories visibles avec les filtres courants ; dans la
+  vue « To be reimbursed », toutes les catégories du suivi.
 */
-const pendingCount =
-  ref(0);
-
 const allocationCategoryIds =
   computed(() => {
+    if (toBeReimbursedOnly.value) {
+      return (followUpRaw.value?.categories ?? []).map(
+        category =>
+          category.categoryId
+      );
+    }
+
     if (
       selectedCategory.value ===
       "*"
@@ -1391,6 +1430,7 @@ const allocationCategoryIds =
 const allocationSubCategoryId =
   computed(() => {
     if (
+      toBeReimbursedOnly.value ||
       !selectedSubCategory.value
     ) {
       return null;
@@ -1782,20 +1822,24 @@ watch(
             <SegmentedControl
               v-model="year"
               :options="yearOptions"
+              :class="{ inactive: toBeReimbursedOnly }"
             />
 
             <SegmentedControl
               v-model="analysisScope"
               :options="scopeOptions"
+              :class="{ inactive: toBeReimbursedOnly }"
             />
 
             <SegmentedControl
               v-model="natureFilter"
               :options="natureOptions"
+              :class="{ inactive: toBeReimbursedOnly }"
             />
 
             <PillButton
               class="offbudget-toggle"
+              :class="{ inactive: toBeReimbursedOnly }"
               :active="includeOffBudget"
               :title="
                 includeOffBudget
@@ -1821,28 +1865,25 @@ watch(
             />
 
             <PillButton
-              :active="pendingOnly"
+              :active="toBeReimbursedOnly"
               :title="
-                pendingOnly
-                  ? 'Only pending reallocations'
-                  : 'Show only pending reallocations'
+                toBeReimbursedOnly
+                  ? 'Allocations to be reimbursed, all years'
+                  : 'Show the allocations to be reimbursed, all years'
               "
               @click="
-                pendingOnly =
-                  !pendingOnly
+                toBeReimbursedOnly =
+                  !toBeReimbursedOnly
               "
             >
-              {{
-                pendingCount === 0
-                  ? "Pending"
-                  : pendingCount === 1
-                    ? "1 pending"
-                    : `${pendingCount} pendings`
-              }}
+              To be reimbursed
             </PillButton>
           </div>
 
-          <div class="category-block">
+          <div
+            class="category-block"
+            :class="{ inactive: toBeReimbursedOnly }"
+          >
             <ChipSelector
               label="Category"
               :items="
@@ -2126,28 +2167,32 @@ watch(
         detailsNature
       "
       :max-month="
-        detailsMaxMonth
+        toBeReimbursedOnly
+          ? null
+          : detailsMaxMonth
       "
       :include-off-budget="
+        toBeReimbursedOnly ||
         includeOffBudget
       "
       :label-filter="
         labelFilter
       "
-      :pending-only="
-        pendingOnly
-      "
       :tag-ids="
-        tagFilter
+        toBeReimbursedOnly
+          ? [TO_BE_REIMBURSED_TAG_ID]
+          : tagFilter
       "
       :group-by-sub-category="
         crossSearchActive
       "
+      :extra-years="
+        toBeReimbursedOnly
+          ? availableYears
+          : []
+      "
       @filtered-total="
         detailsFilteredTotal = $event
-      "
-      @pending-count="
-        pendingCount = $event
       "
     />
   </div>
@@ -2267,6 +2312,12 @@ watch(
 
   padding-left:
     110px;
+}
+
+/* Réglage sans effet dans la vue « To be reimbursed ». */
+.inactive {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .primary-group {

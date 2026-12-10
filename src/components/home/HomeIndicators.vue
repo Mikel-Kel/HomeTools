@@ -39,7 +39,8 @@ import { formatDate } from "@/utils/dateFormat";
 
    Section « Follow-up » : allocations « To be reimbursed »
    (toutes années, calculées par le Mac), nombre, total et
-   date de la plus ancienne, liste dans l'info-bulle.
+   date de la plus ancienne, liste dans l'info-bulle ; ouvre
+   la vue « To be reimbursed » de Follow-up.
 
    Montant estimé (facture pas encore classée, prochaine
    facture) ou solde sans relevé (report ou aucun) : en
@@ -163,8 +164,18 @@ const toBeReimbursedTitle =
         `${formatDate(item.valueDate, "text")}: ${formatAmount(item.amount)}` +
         (item.comment ? ` — ${item.comment}` : "")
       )
+      .concat("Click to open Follow-up")
       .join("\n")
   );
+
+async function openToBeReimbursed() {
+  await router.push({
+    name: "followup",
+    query: {
+      filter: "toBeReimbursed",
+    },
+  });
+}
 
 async function openSpending() {
   await router.push({
@@ -367,8 +378,9 @@ const cardsTitle =
     </div>
 
     <div
-      class="indicator-row indicator-grid"
+      class="indicator-row indicator-grid indicator-link"
       :title="toBeReimbursedTitle"
+      @click="openToBeReimbursed"
     >
       <span class="indicator-label">
         To be reimbursed

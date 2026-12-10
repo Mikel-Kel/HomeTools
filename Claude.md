@@ -123,7 +123,8 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
 - Demande de ré-allocation (`REALLOCATION_REQUEST`, depuis `FollowUpDetails.vue`) : `events/PWA-REA_<AAAAMMJJHHMMSS>_<FITID>.json`
   (FITID complet dans le nom). Le Mac écrit un draft ordinaire (`mode: "INSERT"`, allocations actuelles reprises), puis
   supprime les allocations du mouvement : il quitte le Follow-up et revient dans Spending à allouer ; release ordinaire.
-  Badge « Pending » déduit du stockage, jamais de l'appareil : REA encore présent à la racine de `events/`. Le Mac
+  Badge « Pending » déduit du stockage, jamais de l'appareil : REA encore présent à la racine de `events/` (plus de
+  filtre « Pending » : la pastille a cédé la place à « To be reimbursed », choix de Michel). Le Mac
   republie `FollowUpDetails` (sans les lignes du mouvement) avant de retirer le REA ; la PWA le relit alors pour que la
   ligne disparaisse d'un coup. Pas d'annulation (`REALLOCATION_CANCELLED` refusé par le Mac) ; un draft vidé est
   supprimé comme les autres (le mouvement reste à allouer). Commentaire d'allocation : 50 caractères au plus
@@ -208,7 +209,11 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   compte dans l'info-bulle, clic vers Spending. Seule somme faite par la PWA dans ce bloc.
   Section « Follow-up » (contrat 1.2, `followUp.toBeReimbursed`) : allocations au tag réservé 2 « To be reimbursed »,
   toutes années, nombre, total et date de la plus ancienne, liste dans l'info-bulle ; recalculées par le Mac aussi
-  après une release ou une ré-allocation (`exportLedger` en `MARK`).
+  après une release ou une ré-allocation (`exportLedger` en `MARK`). Clic : Follow-up avec `?filter=toBeReimbursed`.
+- Vue « To be reimbursed » de Follow-up (pastille à côté de la recherche, état `followUp.toBeReimbursed`) : recherche
+  transversale sur le tag `TO_BE_REIMBURSED_TAG_ID` (`src/contracts/allocationTags.ts`), toutes catégories, sans
+  limite de mois, off-budget compris, sur toutes les années du suivi (`extraYears` de `FollowUpDetails`, années
+  relues à chaque changement du dossier) ; année, période, nature, off-budget, catégories et tags grisés.
 
 - Indicateurs (nouvelle page, en cours) : contrat d'échange dans `../Backend/docs/indicators-contract.md`
   (exports `indicators/indicators.json` et `values-<famille>.json`, événements `PWA-IND_…`).
@@ -300,8 +305,9 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   3. somme des mouvements non alloués (comme Spending, en valeur absolue, sans compensation) — fait (« To allocate ») ;
   4. somme des allocations « To be reimbursed » (tag `Acc` 2, réservé ; une fois remboursée, la dépense passe au
      tag 3 « Reimbursed », comme le remboursement) : nettoyage du 2026-12-10 (tags 2 antérieurs à 2026 retirés, choix
-     de Michel) ; ligne de l'accueil calculée par le Mac sur toutes les années, puis, en seconde étape, une vue dédiée
-     dans Follow-up, indépendante des années ;
+     de Michel) — fait : ligne de l'accueil (section « Follow-up », calculée par le Mac sur toutes les années) et vue
+     « To be reimbursed » de Follow-up ; idée pour plus tard : bouton « Reimbursed » (tag 2 → 3 par un événement,
+     sans ré-allocation) ;
   5. écart éventuel entre transferts entrants et sortants ;
   6. idem pour les flux hors bilan (Off B/S) entrants et sortants ;
   7. synthèse des dépenses hors budget ;

@@ -32,6 +32,13 @@ export const ALLOCATION_TAGS_FILE = "allocationTags.json";
 /* Type des tags des mouvements dans la table Tags. */
 export const ACC_TAG_TYPE = "Acc" as const;
 
+/*
+  Tag réservé « To be reimbursed » (../Backend/docs/tags-contract.md,
+  tags réservés) : dépense à rembourser ; une fois remboursée,
+  elle passe au tag 3 « Reimbursed ».
+*/
+export const TO_BE_REIMBURSED_TAG_ID = 2;
+
 export interface AllocationTagUsage {
   allocations: number;
   rules: number;

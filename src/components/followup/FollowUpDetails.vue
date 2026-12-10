@@ -4,6 +4,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  shallowRef,
   watch,
 } from "vue";
 
@@ -50,6 +51,7 @@ import {
 
 import {
   listFiles,
+  loadJSONFromFolder,
 } from "@/services/driveAdapter";
 
 import {
@@ -109,12 +111,6 @@ const props =
     labelFilter?: string;
 
     /*
-      Ne retient que les allocations en attente de
-      réallocation.
-    */
-    pendingOnly?: boolean;
-
-    /*
       Tags retenus : vide ou absent = tous.
     */
     tagIds?: number[];
@@ -126,15 +122,18 @@ const props =
       par mois.
     */
     groupBySubCategory?: boolean;
+
+    /*
+      Autres années dont les allocations s’ajoutent à
+      celles de year (vue « To be reimbursed », toutes
+      années) ; vide ou absent = year seule.
+    */
+    extraYears?: number[];
   }>();
 
 /*
   Le détail est affiché pour une sous-catégorie
   sélectionnée, ou pour une recherche transversale.
-
-  Les allocations de l’année sont chargées même lorsque
-  le détail n’est pas affiché : la vue en a besoin pour
-  le nombre d’écritures en pending.
 */
 const detailsActive =
   computed(() =>
@@ -153,11 +152,6 @@ const emit =
     (
       event: "filtered-total",
       total: number
-    ): void;
-
-    (
-      event: "pending-count",
-      count: number
     ): void;
   }>();
 
@@ -224,6 +218,81 @@ const details =
 
 const raw =
   details.data;
+
+/*
+  Allocations des autres années (extraYears). Seul le
+  fichier de year est surveillé, par son dossier : chaque
+  rechargement de year (un fichier du dossier a changé) et
+  chaque changement de la liste relisent aussi ces années.
+  Un fichier absent ou illisible ne contient rien.
+*/
+const extraItems =
+  shallowRef<FollowUpDetailItem[]>(
+    []
+  );
+
+let extraRequest = 0;
+
+async function loadExtraYears() {
+  const years =
+    (props.extraYears ?? []).filter(
+      extraYear =>
+        extraYear !== props.year
+    );
+
+  const request =
+    ++extraRequest;
+
+  if (!years.length) {
+    extraItems.value = [];
+    return;
+  }
+
+  const lists =
+    await Promise.all(
+      years.map(async extraYear => {
+        try {
+          const content =
+            await loadJSONFromFolder<unknown>(
+              FOLLOW_UP_FOLDER,
+              followUpDetailsFile(extraYear)
+            );
+
+          return content === null
+            ? []
+            : readFollowUpDetails(content).items;
+
+        } catch (err) {
+          console.warn(
+            `Unable to load the allocations of ${extraYear}`,
+            err
+          );
+
+          return [];
+        }
+      })
+    );
+
+  if (request === extraRequest) {
+    extraItems.value =
+      lists.flat();
+  }
+}
+
+watch(
+  [
+    () => (props.extraYears ?? []).join(","),
+    raw,
+  ],
+
+  () => {
+    void loadExtraYears();
+  },
+
+  {
+    immediate: true,
+  }
+);
 
 const eventsRemoteState =
   ref<string | null>(
@@ -757,11 +826,9 @@ function closeFxPopover() {
 ========================================================= */
 
 /*
-  Allocations du périmètre courant : catégories,
-  sous-catégorie, période, off-budget, tags et libellé.
-
-  Le filtre Pending n’est pas appliqué ici, pour pouvoir
-  compter les écritures en pending de ce périmètre.
+  Allocations du périmètre courant (year et extraYears) :
+  catégories, sous-catégorie, période, off-budget, tags et
+  libellé.
 */
 const scopedItems =
   computed<
@@ -797,7 +864,10 @@ const scopedItems =
           props.tagIds ?? []
         );
 
-      return raw.value.items
+      return [
+        ...raw.value.items,
+        ...extraItems.value,
+      ]
         .filter(
           item => {
             if (
@@ -909,60 +979,9 @@ const filteredItems =
         return [];
       }
 
-      if (!props.pendingOnly) {
-        return scopedItems.value;
-      }
-
-      return scopedItems.value
-        .filter(
-          item =>
-            requestedReallocationIds.value.has(
-              item.allocationId
-            )
-        );
+      return scopedItems.value;
     }
   );
-
-/* =========================================================
-   PENDING COUNT
-========================================================= */
-
-/*
-  Nombre d’écritures en pending dans le périmètre
-  courant. Une écriture répartie sur plusieurs
-  allocations ne compte qu’une fois.
-*/
-const pendingCount =
-  computed(() =>
-    new Set(
-      scopedItems.value
-        .filter(
-          item =>
-            requestedReallocationIds.value.has(
-              item.allocationId
-            )
-        )
-        .map(
-          item =>
-            item.allocationId
-        )
-    ).size
-  );
-
-watch(
-  pendingCount,
-
-  count => {
-    emit(
-      "pending-count",
-      count
-    );
-  },
-
-  {
-    immediate: true,
-  }
-);
 
 /* =========================================================
    FILTERED TOTAL
