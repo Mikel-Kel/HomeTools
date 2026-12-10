@@ -43,7 +43,7 @@ export function isNavigationItemActive(
 
 export const NAVIGATION_ITEMS: NavigationItem[] = [
   { path: "/spending", label: "Spending", icon: "creditcard", related: ["/allocation", "/ledger"] },
-  { path: "/follow-up", label: "Follow-up", icon: "followup", related: ["/budget"] },
+  { path: "/follow-up", label: "Follow-up", icon: "followup", related: ["/budget", "/reconciliation"] },
   { path: "/documentsArchive", label: "Documents", icon: "bookshelf", capability: "documents" },
   { path: "/portfolio", label: "Portfolio", icon: "portfolio", capability: "portfolio" },
   { path: "/indicators", label: "Indicators", icon: "indicators", capability: "portfolio" },

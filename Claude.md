@@ -215,6 +215,18 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   limite de mois, off-budget compris, sur toutes les années du suivi (`extraYears` de `FollowUpDetails`, années
   relues à chaque changement du dossier) ; année, période, nature, off-budget, catégories et tags grisés.
 
+- Rapprochement (`ReconciliationView.vue`, route `/reconciliation`, niveau 2, icône de l'en-tête de Follow-up,
+  rattachée à Follow-up par `related`) : contrat `../Backend/docs/reconciliation-contract.md` en version 1 (constantes
+  dans `src/contracts/reconciliation.ts`). Deux ensembles distincts, Transfers (catégories 16 In / 17 Out) et Off B/S
+  (18 / 19), entrées et sorties côte à côte ; filtres période (18 mois par défaut, choix de Michel ; année ; tout) et
+  statut (Open = tout sauf Reconciled) ; totaux et écart des lignes affichées ; sélection avec son écart In − Out et
+  « Mark as Reconciled ». Statut sur la ligne : tags 0, 2, 3, 4 seulement (choix de Michel), tag 1 affiché sans action.
+  Lignes lues dans tous les `FollowUpDetails-<année>.json` (`useReconciliation`, `src/composables/reconciliation/`,
+  fichiers relus seulement si leur date change) ; événement `PWA-ATG_…` (`ALLOCATION_TAGS_SET`, 500 lignes au plus) ;
+  « Pending » d'après les ATG de `events/` et `events/processing/`, message du statut du Mac pour les demandes d'ici.
+  `?set=TRANSFERS|OFF_BS` choisit l'ensemble (pour l'accueil). Paiements de la carte Corner Banca (Off B/S In) :
+  Reconciled par nature, la carte est payée depuis un compte hors HomeTools.
+
 - Indicateurs (nouvelle page, en cours) : contrat d'échange dans `../Backend/docs/indicators-contract.md`
   (exports `indicators/indicators.json` et `values-<famille>.json`, événements `PWA-IND_…`).
 
@@ -309,7 +321,8 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
      « To be reimbursed » de Follow-up ; idée pour plus tard : bouton « Reimbursed » (tag 2 → 3 par un événement,
      sans ré-allocation) ;
   5. écart éventuel entre transferts entrants et sortants ;
-  6. idem pour les flux hors bilan (Off B/S) entrants et sortants ;
+  6. idem pour les flux hors bilan (Off B/S) entrants et sortants — 5 et 6 ensemble : nettoyage par la page
+     « Reconciliation » (liste de revue du 2026-12-10 dans `30 - Finances`), puis lignes de l'accueil ;
   7. synthèse des dépenses hors budget ;
   8. prochains services des véhicules ;
   9. prochains contrôles des véhicules (SAN) ;

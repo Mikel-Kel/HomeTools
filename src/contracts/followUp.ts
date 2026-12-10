@@ -252,6 +252,9 @@ export function readBudget(
 
 export interface FollowUpDetailItem {
   allocationId: string;
+
+  /* Numéro de l'allocation dans le mouvement, à partir de 0. */
+  allocationNb: number;
   categoryId: number;
   subCategoryId: number;
   allocationDate: string;
@@ -290,6 +293,9 @@ export function readFollowUpDetails(
           item => ({
             allocationId:
               asString(item.allocationId),
+
+            allocationNb:
+              asNumber(item.allocationNb),
 
             categoryId:
               asNumber(item.categoryId),

@@ -22,6 +22,7 @@ import FollowUpView from "../views/FollowUpView.vue";
 import DocumentsArchiveView from "../views/DocumentsArchiveView.vue";
 import HousekeepingView from "../views/HousekeepingView.vue";
 import BudgetView from "../views/BudgetView.vue";
+import ReconciliationView from "../views/ReconciliationView.vue";
 import IndicatorsView from "../views/IndicatorsView.vue";
 import IndicatorHistoryView from "../views/IndicatorHistoryView.vue";
 import MasterDataView from "../views/MasterDataView.vue";
@@ -139,6 +140,16 @@ const router = createRouter({
       meta: {
         level: 2,
         title: "Budget",
+        requiresDrive: true,
+      },
+    },
+    {
+      path: "/reconciliation",
+      name: "reconciliation",
+      component: ReconciliationView,
+      meta: {
+        level: 2,
+        title: "Reconciliation",
         requiresDrive: true,
       },
     },

@@ -81,6 +81,13 @@ async function openBudget() {
   });
 }
 
+/* Rapprochement (transferts, Off B/S) : hors du menu, icône de l'en-tête. */
+async function openReconciliation() {
+  await router.push({
+    name: "reconciliation",
+  });
+}
+
 const {
   storageReady,
   storageUnavailableMessage,
@@ -1762,6 +1769,14 @@ watch(
       icon="followup"
     >
       <template #actions>
+        <AppIcon
+          name="update_element"
+          :size="32"
+          class="header-icon"
+          title="Reconciliation"
+          @click="openReconciliation"
+        />
+
         <AppIcon
           name="budget"
           :size="32"
