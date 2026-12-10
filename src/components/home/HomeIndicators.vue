@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useRouter } from "vue-router";
 
 import { useRemoteJson } from "@/composables/useRemoteJson";
 
@@ -9,6 +10,12 @@ import {
   readHomeIndicators,
   type CardBillLine,
 } from "@/contracts/homeIndicators";
+
+import {
+  readSpending,
+  SPENDING_FILE,
+  SPENDING_FOLDER,
+} from "@/contracts/spending";
 
 import { formatAmount } from "@/utils/amountFormat";
 import { formatDate } from "@/utils/dateFormat";
@@ -21,7 +28,14 @@ import { formatDate } from "@/utils/dateFormat";
    sur deux lignes : total en CHF des comptes, puis des
    prochaines factures des cartes de crédit (choix de Michel :
    la facture déjà émise n'est que dans le détail) ; détail
-   par compte et par carte dans l'info-bulle. Aucun calcul ici.
+   par compte et par carte dans l'info-bulle. Aucun calcul
+   sur ces chiffres.
+
+   Troisième ligne, « To allocate » : mouvements de
+   spending/spending.json (le fichier de Spending, toujours à
+   jour), nombre et somme des montants en valeur absolue, sans
+   compensation (choix de Michel), détail par compte dans
+   l'info-bulle ; ouvre Spending.
 
    Montant estimé (facture pas encore classée, prochaine
    facture) ou solde sans relevé (report ou aucun) : en
@@ -53,11 +67,98 @@ const cards =
     indicators.data.value?.cards ?? null
   );
 
+const router =
+  useRouter();
+
+const spendingFile =
+  useRemoteJson({
+    folder:
+      SPENDING_FOLDER,
+
+    file:
+      SPENDING_FILE,
+
+    read:
+      readSpending,
+
+    optional:
+      true,
+  });
+
+interface UnallocatedTotal {
+  label: string;
+  count: number;
+  absoluteAmount: number;
+}
+
+/* Par compte, dans l'ordre de Spending ; montants en valeur absolue. */
+const unallocatedByAccount =
+  computed<UnallocatedTotal[]>(() => {
+    const file =
+      spendingFile.data.value;
+
+    if (!file) {
+      return [];
+    }
+
+    return file.accounts.map(account => {
+      const records =
+        file.records.filter(
+          record => record.accountId === account.id
+        );
+
+      return {
+        label: account.label,
+        count: records.length,
+        absoluteAmount: records.reduce(
+          (total, record) =>
+            total + Math.abs(record.amount),
+          0
+        ),
+      };
+    });
+  });
+
+const unallocated =
+  computed<UnallocatedTotal | null>(() =>
+    spendingFile.data.value
+      ? {
+          label: "To allocate",
+          count: unallocatedByAccount.value.reduce(
+            (total, account) => total + account.count,
+            0
+          ),
+          absoluteAmount: unallocatedByAccount.value.reduce(
+            (total, account) => total + account.absoluteAmount,
+            0
+          ),
+        }
+      : null
+  );
+
+const unallocatedTitle =
+  computed(() =>
+    [
+      ...unallocatedByAccount.value.map(account =>
+        `${account.label}: ${account.count} movement${account.count === 1 ? "" : "s"},` +
+        ` ${formatAmount(account.absoluteAmount)}`
+      ),
+      "Absolute amounts, no netting. Click to open Spending.",
+    ].join("\n")
+  );
+
+async function openSpending() {
+  await router.push({
+    name: "spending",
+  });
+}
+
 const hasData =
   computed(() =>
     Boolean(
       accounts.value?.items.length ||
-      cards.value?.items.length
+      cards.value?.items.length ||
+      unallocated.value
     )
   );
 
@@ -149,7 +250,7 @@ const cardsTitle =
   </div>
 
   <div
-    v-else-if="hasData"
+    v-if="hasData"
     class="indicator-section"
   >
     <div class="indicator-header indicator-grid">
@@ -205,6 +306,29 @@ const cardsTitle =
 
       <span class="indicator-amount estimated">
         {{ formatAmount(cards.nextTotalChf) }}{{ cards.incomplete ? " *" : "" }}
+      </span>
+    </div>
+
+    <div
+      v-if="unallocated"
+      class="indicator-row indicator-grid indicator-link"
+      :title="unallocatedTitle"
+      @click="openSpending"
+    >
+      <span class="indicator-label">
+        {{ unallocated.label }}
+
+        <span class="indicator-hint">
+          {{
+            unallocated.count
+              ? `${unallocated.count} movement${unallocated.count === 1 ? "" : "s"}`
+              : "none"
+          }}
+        </span>
+      </span>
+
+      <span class="indicator-amount">
+        {{ formatAmount(unallocated.absoluteAmount) }}
       </span>
     </div>
   </div>
@@ -266,6 +390,14 @@ const cardsTitle =
 
 .indicator-row:last-child {
   border-bottom: none;
+}
+
+.indicator-link {
+  cursor: pointer;
+}
+
+.indicator-link:hover .indicator-label {
+  color: var(--primary);
 }
 
 .indicator-label {

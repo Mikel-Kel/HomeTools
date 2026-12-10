@@ -203,6 +203,9 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   Section « Bank balances » sur deux lignes (choix de Michel) : « Banking accounts » (total en CHF) et « Credit cards »
   (prochaines factures, `nextTotalChf`, et leur échéance ; la facture déjà émise n'est que dans le détail), détail
   par compte et par carte dans l'info-bulle. Aucun calcul dans la PWA ; estimations et soldes sans relevé en italique.
+  Troisième ligne « To allocate » (choix de Michel) : tirée de `spending/spending.json` (même fichier que Spending,
+  toujours à jour), nombre de mouvements et somme des montants en valeur absolue, sans compensation ; détail par
+  compte dans l'info-bulle, clic vers Spending. Seule somme faite par la PWA dans ce bloc.
 
 - Indicateurs (nouvelle page, en cours) : contrat d'échange dans `../Backend/docs/indicators-contract.md`
   (exports `indicators/indicators.json` et `values-<famille>.json`, événements `PWA-IND_…`).
@@ -291,7 +294,7 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
 - Indicateurs de l'accueil, à côté du résumé des marchés (demande de Michel du 2026-12-10, dans l'ordre) :
   1. soldes des comptes bancaires (cartes de crédit comprises) — fait (contrat des indicateurs de l'accueil, v1) ;
   2. prochaines factures attendues des émetteurs de cartes de crédit — couvert par le point 1 ;
-  3. somme des mouvements non alloués (comme Spending, en valeur absolue, sans compensation) ;
+  3. somme des mouvements non alloués (comme Spending, en valeur absolue, sans compensation) — fait (« To allocate ») ;
   4. somme des allocations « To be reimbursed » (demande un nouveau filtre dans Follow-up) ;
   5. écart éventuel entre transferts entrants et sortants ;
   6. idem pour les flux hors bilan (Off B/S) entrants et sortants ;
