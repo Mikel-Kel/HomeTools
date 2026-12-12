@@ -517,7 +517,7 @@ const sides =
 <template>
   <PageHeader
     title="Reconciliation"
-    icon="update_element"
+    icon="reco"
   />
 
   <div

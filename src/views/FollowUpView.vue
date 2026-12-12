@@ -1770,7 +1770,7 @@ watch(
     >
       <template #actions>
         <AppIcon
-          name="update_element"
+          name="reco"
           :size="32"
           class="header-icon"
           title="Reconciliation"
