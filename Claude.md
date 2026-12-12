@@ -216,16 +216,20 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   relues à chaque changement du dossier) ; année, période, nature, off-budget, catégories et tags grisés.
 
 - Rapprochement (`ReconciliationView.vue`, route `/reconciliation`, niveau 2, icône de l'en-tête de Follow-up,
-  rattachée à Follow-up par `related`) : contrat `../Backend/docs/reconciliation-contract.md` en version 1 (constantes
+  rattachée à Follow-up par `related`) : contrat `../Backend/docs/reconciliation-contract.md` en version 1.1 (constantes
   dans `src/contracts/reconciliation.ts`). Deux ensembles distincts, Transfers (catégories 16 In / 17 Out) et Off B/S
   (18 / 19), entrées et sorties côte à côte ; filtres période (18 mois par défaut, choix de Michel ; année ; tout) et
   statut (Open = tout sauf Reconciled) ; totaux et écart des lignes affichées ; sélection avec son écart In − Out et
-  « Mark as Reconciled ». Statut sur la ligne : tags 0, 2, 3, 4 seulement (choix de Michel), tag 1 affiché sans action.
+  « Mark as Reconciled » ou « Mark as draft ». Statut sur la ligne : tags 0, 2, 3, 4 et 39 seulement (choix de Michel), tag 1 sans menu de statut.
   Lignes lues dans tous les `FollowUpDetails-<année>.json` (`useReconciliation`, `src/composables/reconciliation/`,
   fichiers relus seulement si leur date change) ; événement `PWA-ATG_…` (`ALLOCATION_TAGS_SET`, 500 lignes au plus) ;
   « Pending » d'après les ATG de `events/` et `events/processing/`, message du statut du Mac pour les demandes d'ici.
-  `?set=TRANSFERS|OFF_BS` choisit l'ensemble (pour l'accueil). Paiements de la carte Corner Banca (Off B/S In) :
-  Reconciled par nature, la carte est payée depuis un compte hors HomeTools.
+  « Mark as draft » pour la sélection (seule action au tag 1) : une ré-allocation ordinaire par mouvement (`PWA-REA_…`, émise
+  par `emitReallocationRequest`, `src/services/events/reallocationRequest.ts`, commun avec Follow-up), toutes les
+  lignes du mouvement « Pending » jusqu'au traitement.
+  `?set=TRANSFERS|OFF_BS` choisit l'ensemble (pour l'accueil). Lignes au tag réservé 39 « Paid elsewhere »
+  (`PAID_ELSEWHERE_TAG_ID`, réglées par un compte hors HomeTools, ex. paiements de la carte Corner Banca, posé par la
+  règle 82 ou choisi sur la ligne) exclues de la page.
 
 - Indicateurs (nouvelle page, en cours) : contrat d'échange dans `../Backend/docs/indicators-contract.md`
   (exports `indicators/indicators.json` et `values-<famille>.json`, événements `PWA-IND_…`).

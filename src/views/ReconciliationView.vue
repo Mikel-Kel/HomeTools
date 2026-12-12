@@ -37,13 +37,23 @@ import type { FollowUpDetailItem } from "@/contracts/followUp";
 import { formatDate } from "@/utils/dateFormat";
 import { formatAmount } from "@/utils/amountFormat";
 
+import { confirmDialog } from "@/services/dialog/appDialog";
+
+import {
+  REALLOCATION_CONFIRM_MESSAGE,
+  REALLOCATION_CONFIRM_TITLE,
+} from "@/services/events/reallocationRequest";
+
 /* =========================
    Rapprochement des transferts et des flux hors bilan
 
    Contrat : ../Backend/docs/reconciliation-contract.md.
    Deux ensembles distincts (Transfers, Off B/S), entrées et
    sorties côte à côte ; le statut (tag réservé) se change
-   sur la ligne, ou pour une sélection (« Reconciled »).
+   sur la ligne, ou pour une sélection : « Mark as
+   Reconciled », ou « Mark as draft », qui renvoie les
+   mouvements dans Spending (ré-allocation, toutes leurs
+   allocations).
    Aucun calcul publié : sommes des lignes affichées.
 ========================= */
 
@@ -127,11 +137,12 @@ const {
   lines,
   loaded,
   loadError,
-  pendingKeys,
+  isPending,
   sending,
   message,
   messageTone,
   setTags,
+  requestReallocations,
 } = useReconciliation();
 
 const error =
@@ -307,22 +318,11 @@ watch(
   }
 );
 
-function isPending(
-  item: FollowUpDetailItem
-): boolean {
-  return pendingKeys.value.has(keyOf(item));
-}
-
-function isLocked(
-  item: FollowUpDetailItem
-): boolean {
-  return item.tagId === OFF_BUDGET_TAG_ID || isPending(item);
-}
-
+/* Ligne en attente du Mac : ni sélection, ni changement. */
 function toggleSelection(
   item: FollowUpDetailItem
 ) {
-  if (isLocked(item)) {
+  if (isPending(item)) {
     return;
   }
 
@@ -361,14 +361,28 @@ const selectedSpread =
     sum(selectedIn.value) - sum(selectedOut.value)
   );
 
-/* Lignes de la sélection encore à passer en « Reconciled ». */
+/*
+  Lignes de la sélection encore à passer en « Reconciled » :
+  Off budget exclu (ré-allocation seulement).
+*/
 const selectionToReconcile =
   computed(() =>
     [...selectedIn.value, ...selectedOut.value].filter(item =>
       item.tagId !== RECONCILED_TAG_ID &&
-      !isLocked(item)
+      item.tagId !== OFF_BUDGET_TAG_ID &&
+      !isPending(item)
     )
   );
+
+/* Mouvements de la sélection (une ré-allocation par FITID). */
+const selectionMovements =
+  computed(() => [
+    ...new Set(
+      [...selectedIn.value, ...selectedOut.value]
+        .filter(item => !isPending(item))
+        .map(item => item.allocationId)
+    ),
+  ]);
 
 async function reconcileSelection() {
   const items =
@@ -381,6 +395,30 @@ async function reconcileSelection() {
       tagId: RECONCILED_TAG_ID,
     }))
   );
+
+  selection.value = new Set();
+}
+
+async function draftSelection() {
+  const fitids =
+    selectionMovements.value;
+
+  const confirmed =
+    await confirmDialog({
+      title:
+        fitids.length === 1
+          ? REALLOCATION_CONFIRM_TITLE
+          : `Request allocation change for these ${fitids.length} transactions?`,
+
+      message: REALLOCATION_CONFIRM_MESSAGE,
+      confirmLabel: "Request",
+    });
+
+  if (!confirmed) {
+    return;
+  }
+
+  await requestReallocations(fitids);
 
   selection.value = new Set();
 }
@@ -428,8 +466,15 @@ async function changeTag(
   item: FollowUpDetailItem,
   event: Event
 ) {
+  const select =
+    event.target as HTMLSelectElement;
+
   const tagId =
-    Number((event.target as HTMLSelectElement).value);
+    Number(select.value);
+
+  /* Le menu garde le statut actuel jusqu'au traitement. */
+  select.value =
+    String(currentTag(item));
 
   if (tagId === currentTag(item)) {
     return;
@@ -552,6 +597,14 @@ const sides =
           Mark as Reconciled
         </PillButton>
 
+        <PillButton
+          :disabled="!selectionMovements.length || sending"
+          title="Back to Spending as a draft: all the allocations of each transaction are removed"
+          @click="draftSelection"
+        >
+          Mark as draft
+        </PillButton>
+
         <PillButton @click="clearSelection">
           Clear
         </PillButton>
@@ -604,7 +657,7 @@ const sides =
               type="checkbox"
               class="line-check"
               :checked="selection.has(keyOf(item))"
-              :disabled="isLocked(item)"
+              :disabled="isPending(item)"
               @change="toggleSelection(item)"
             />
 

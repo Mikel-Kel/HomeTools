@@ -32,10 +32,15 @@ import {
 } from "@/contracts/followUp";
 
 import {
-  emitEvent,
   EVENTS_FOLDER,
-  eventFilePattern,
 } from "@/services/events/eventFiles";
+
+import {
+  emitReallocationRequest,
+  reallocationFitid,
+  REALLOCATION_CONFIRM_MESSAGE,
+  REALLOCATION_CONFIRM_TITLE,
+} from "@/services/events/reallocationRequest";
 
 import {
   useAllocationTags,
@@ -343,15 +348,6 @@ let fxTimer:
 ========================================================= */
 
 /*
-  Nom d’un événement REA :
-    PWA-REA_<AAAAMMJJHHMMSS>_<FITID>.json
-  (sans préfixe pour les demandes plus anciennes en Local
-  Drive).
-*/
-const REA_EVENT_FILE_PATTERN =
-  eventFilePattern("REA");
-
-/*
   FITID dont l’événement REA attend encore son traitement
   dans events/.
 
@@ -419,8 +415,8 @@ async function requestReallocation(
 
   const confirmed =
     await confirmDialog({
-      title: "Request allocation change for this transaction?",
-      message: "Its allocations are removed from Follow-up and it goes back to Spending as a draft.",
+      title: REALLOCATION_CONFIRM_TITLE,
+      message: REALLOCATION_CONFIRM_MESSAGE,
       confirmLabel: "Request",
     });
 
@@ -433,33 +429,7 @@ async function requestReallocation(
   );
 
   try {
-    const event = {
-      eventType:
-        "REALLOCATION_REQUEST",
-
-      version:
-        1,
-
-      timestamp:
-        new Date()
-          .toISOString(),
-
-      allocationMetadata: {
-        allocationId:
-          item.allocationId,
-      },
-    };
-
-    /*
-      En mode Object Storage :
-
-      1. L’événement métier est écrit dans events/.
-      2. writeS3JSON crée automatiquement un
-         STORAGE_PULL_REQUESTED ciblant ce fichier.
-    */
-    await emitEvent(
-      "REA",
-      event,
+    await emitReallocationRequest(
       item.allocationId
     );
 
@@ -518,9 +488,9 @@ async function loadRequestedReallocations() {
 
     for (const file of files) {
       const id =
-        REA_EVENT_FILE_PATTERN
-          .exec(file.name)
-          ?.[1];
+        reallocationFitid(
+          file.name
+        );
 
       if (id) {
         nextIds.add(id);

@@ -25,6 +25,11 @@ import {
 import { REJECTED_BY_SERVER } from "@/services/events/requestMessages";
 
 import {
+  emitReallocationRequest,
+  reallocationFitid,
+} from "@/services/events/reallocationRequest";
+
+import {
   FOLLOW_UP_FOLDER,
   readFollowUpDetails,
   type FollowUpDetailItem,
@@ -33,6 +38,7 @@ import {
 import {
   allocationKey,
   buildAllocationTagsEvent,
+  PAID_ELSEWHERE_TAG_ID,
   readAllocationTagsEventKeys,
   RECONCILIATION_CATEGORIES,
   RECONCILIATION_EVENT_TRIGRAM,
@@ -46,12 +52,14 @@ import {
    Contrat : ../Backend/docs/reconciliation-contract.md.
 
    - Lignes : allocations des catégories de rapprochement,
-     lues dans tous les FollowUpDetails-<année>.json publiés ;
+     hors « Paid elsewhere », lues dans tous les
+     FollowUpDetails-<année>.json publiés ;
      seuls les fichiers dont la date a changé sont relus.
-   - Pending : allocations d'un PWA-ATG_… encore à la racine
-     de events/ ou dans events/processing/, quel que soit
-     l'appareil ; une demande envoyée d'ici le reste jusqu'à
-     son statut, dont le message est affiché.
+   - Pending : allocations d'un PWA-ATG_…, ou mouvement d'un
+     PWA-REA_… (ré-allocation : toutes ses lignes), encore à
+     la racine de events/ ou dans events/processing/, quel
+     que soit l'appareil ; une demande envoyée d'ici le reste
+     jusqu'à son statut, dont le message est affiché.
 ========================= */
 
 const DETAILS_FILE_PATTERN =
@@ -152,7 +160,9 @@ export function useReconciliation() {
                 content === null
                   ? []
                   : readFollowUpDetails(content).items.filter(
-                      item => RECONCILIATION_CATEGORY_IDS.has(item.categoryId)
+                      item =>
+                        RECONCILIATION_CATEGORY_IDS.has(item.categoryId) &&
+                        item.tagId !== PAID_ELSEWHERE_TAG_ID
                     ),
             }
           );
@@ -180,7 +190,10 @@ export function useReconciliation() {
      Pending
   ========================= */
 
-  /* Événements ATG en attente : nom → allocations. */
+  /*
+    Événements en attente : nom → allocations concernées
+    (clés allocationKey pour un ATG, FITID seul pour un REA).
+  */
   const waitingEvents =
     shallowRef(new Map<string, string[]>());
 
@@ -208,13 +221,25 @@ export function useReconciliation() {
       ])
     );
 
+  function isPending(
+    item: FollowUpDetailItem
+  ): boolean {
+    return (
+      pendingKeys.value.has(allocationKey(item.allocationId, item.allocationNb)) ||
+      pendingKeys.value.has(item.allocationId)
+    );
+  }
+
   async function listEventNames(
     folder: string
   ): Promise<string[]> {
     try {
       return (await listFiles(folder))
         .map(file => file.name)
-        .filter(name => ATG_FILE_PATTERN.test(name));
+        .filter(name =>
+          ATG_FILE_PATTERN.test(name) ||
+          reallocationFitid(name) !== null
+        );
 
     } catch {
       /* dossier absent (aucun traitement en cours) */
@@ -251,6 +276,14 @@ export function useReconciliation() {
             continue;
           }
 
+          const fitid =
+            reallocationFitid(name);
+
+          if (fitid !== null) {
+            next.set(name, [fitid]);
+            continue;
+          }
+
           const content =
             await loadJSONFromFolder<unknown>(folder, name).catch(() => null);
 
@@ -277,7 +310,11 @@ export function useReconciliation() {
         sent.delete(name);
 
         if (status.status === "success") {
-          message.value = status.message;
+          message.value =
+            reallocationFitid(name) !== null
+              ? "Sent back to Spending as a draft."
+              : status.message;
+
           messageTone.value = "completed";
         } else {
           message.value = status.message || REJECTED_BY_SERVER;
@@ -359,6 +396,47 @@ export function useReconciliation() {
     }
   }
 
+  /*
+    Ré-allocation : chaque mouvement revient entier dans
+    Spending (un REA par FITID).
+  */
+  async function requestReallocations(
+    fitids: string[]
+  ): Promise<void> {
+    if (!fitids.length || sending.value) {
+      return;
+    }
+
+    sending.value = true;
+    message.value = "";
+
+    try {
+      for (const fitid of fitids) {
+        const fileName =
+          await emitReallocationRequest(fitid);
+
+        sentEvents.value =
+          new Map([
+            ...sentEvents.value,
+            [fileName, [fitid]],
+          ]);
+      }
+
+    } catch (err) {
+      message.value =
+        err instanceof Error
+          ? err.message
+          : String(err);
+
+      messageTone.value = "error";
+
+    } finally {
+      sending.value = false;
+    }
+  }
+
+
+
   /* =========================
      Surveillance
   ========================= */
@@ -404,10 +482,11 @@ export function useReconciliation() {
     loading,
     loaded,
     loadError,
-    pendingKeys,
+    isPending,
     sending,
     message,
     messageTone,
     setTags,
+    requestReallocations,
   };
 }

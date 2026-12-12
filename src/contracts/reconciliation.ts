@@ -7,7 +7,7 @@ import {
    Rapprochement des transferts et des flux hors bilan
 
    Contrat complet : ../Backend/docs/reconciliation-contract.md
-   (version 1). Lignes lues dans FollowUpDetails-<année>.json
+   (version 1.1). Lignes lues dans FollowUpDetails-<année>.json
    (src/contracts/followUp.ts) ; changement de tag par
    l'événement events/PWA-ATG_<AAAAMMJJHHMMSS>.json :
 
@@ -53,11 +53,22 @@ export const RECONCILIATION_CATEGORIES: Record<
 /* Tag réservé « Off budget » : affiché, jamais changé ici (§ 3). */
 export const OFF_BUDGET_TAG_ID = 1;
 
+/*
+  Tag réservé « Paid elsewhere » (version 1.1) : réglé par un
+  compte hors HomeTools (paiements Corner Banca), rien à
+  rapprocher ; proposé sur la ligne, qui quitte ensuite la
+  page (lignes au tag 39 exclues).
+*/
+export const PAID_ELSEWHERE_TAG_ID = 39;
+
 /* Tag réservé « Reconciled » : seul statut qui ferme une ligne. */
 export const RECONCILED_TAG_ID = 4;
 
-/* Statuts proposés (§ 3) : sans tag, To be reimbursed, Reimbursed, Reconciled. */
-export const RECONCILIATION_TAG_IDS = [0, 2, 3, 4] as const;
+/*
+  Statuts proposés (§ 3) : sans tag, To be reimbursed,
+  Reimbursed, Reconciled, Paid elsewhere.
+*/
+export const RECONCILIATION_TAG_IDS = [0, 2, 3, 4, 39] as const;
 
 export interface AllocationTagChange {
   fitid: string;
