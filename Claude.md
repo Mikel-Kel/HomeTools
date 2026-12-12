@@ -197,19 +197,23 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   `…_BATCH.json`) dans Rules. `allocRule` des types d'opération n'est plus lu ni envoyé (§ 27).
 
 - Indicateurs de l'accueil (`HomeIndicators.vue`, `src/components/home/`, au-dessus des marchés) : contrat
-  `../Backend/docs/home-indicators-contract.md` en version 1.2, lecteur `src/contracts/homeIndicators.ts`, fichier
+  `../Backend/docs/home-indicators-contract.md` en version 1.3, lecteur `src/contracts/homeIndicators.ts`, fichier
   `settings/homeIndicators.json` (facultatif) écrit par le Mac à chaque export du ledger. Soldes des comptes actifs
   hors cartes et total en CHF ; par carte de crédit (règle `creditCards` d'`AppParameters.json`, lue par le Mac
   seulement), facture due (classée, sinon estimée) et prochaine facture estimée, par devise, et total en CHF.
   Section « Bank balances » sur deux lignes (choix de Michel) : « Banking accounts » (total en CHF) et « Credit cards »
   (prochaines factures, `nextTotalChf`, et leur échéance ; la facture déjà émise n'est que dans le détail), détail
-  par compte et par carte dans l'info-bulle. Aucun calcul dans la PWA ; estimations et soldes sans relevé en italique.
+  par compte et par carte dans l'info-bulle, clic vers le Ledger. Aucun calcul dans la PWA ; estimations et soldes sans relevé en italique.
   Troisième ligne « To allocate » (choix de Michel) : tirée de `spending/spending.json` (même fichier que Spending,
   toujours à jour), nombre de mouvements et somme des montants en valeur absolue, sans compensation ; détail par
   compte dans l'info-bulle, clic vers Spending. Seule somme faite par la PWA dans ce bloc.
   Section « Follow-up » (contrat 1.2, `followUp.toBeReimbursed`) : allocations au tag réservé 2 « To be reimbursed »,
   toutes années, nombre, total et date de la plus ancienne, liste dans l'info-bulle ; recalculées par le Mac aussi
   après une release ou une ré-allocation (`exportLedger` en `MARK`). Clic : Follow-up avec `?filter=toBeReimbursed`.
+  Puis lignes « Transfers » et « Off B/S » (contrat 1.3, `reconciliation`) : écart In − Out des allocations ouvertes
+  (hors tags 4 et 39) sur 18 mois glissants, comme le filtre par défaut de la page (choix de Michel), nombre de lignes
+  ouvertes de chaque côté, détail dans l'info-bulle ; recalculé par le Mac après chaque ATG, ré-allocation, release
+  et la nuit. Clic : Reconciliation avec `?set=`.
 - Vue « To be reimbursed » de Follow-up (pastille à côté de la recherche, état `followUp.toBeReimbursed`) : recherche
   transversale sur le tag `TO_BE_REIMBURSED_TAG_ID` (`src/contracts/allocationTags.ts`), toutes catégories, sans
   limite de mois, off-budget compris, sur toutes les années du suivi (`extraYears` de `FollowUpDetails`, années
@@ -290,7 +294,7 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   `src/services/portfolio/transactionForm.ts` (le Mac reste juge). Nouvelle saisie : propositions par type tirées du
   journal et des positions publiées (`transactionProposals.ts`, jamais cours ni change), « Duplicate » depuis une
   transaction existante, pastilles des commentaires déjà saisis. Détail d'une position (`PositionDetail.vue`, retour à la liste par la
-  flèche de l'en-tête, prop `back` de `PageHeader`) : effet
+  flèche de l'en-tête, prop `back` de `PageHeader` ; ouvert depuis un titre des marchés de l'accueil par `?isin=`) : effet
   cours + effet change = P&L latent, courbe de `market-history.json` avec repères `markers` de `LineChart` (entrées et
   sorties à `adjustedPrice`).
 
@@ -326,7 +330,8 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
      sans ré-allocation) ;
   5. écart éventuel entre transferts entrants et sortants ;
   6. idem pour les flux hors bilan (Off B/S) entrants et sortants — 5 et 6 ensemble : nettoyage par la page
-     « Reconciliation » (liste de revue du 2026-12-10 dans `30 - Finances`), puis lignes de l'accueil ;
+     « Reconciliation » (liste de revue du 2026-12-10 dans `30 - Finances`), puis lignes de l'accueil — fait
+     (section « Follow-up », 18 mois glissants) ;
   7. synthèse des dépenses hors budget ;
   8. prochains services des véhicules ;
   9. prochains contrôles des véhicules (SAN) ;

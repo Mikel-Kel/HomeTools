@@ -9,7 +9,10 @@ import {
   HOME_INDICATORS_FOLDER,
   readHomeIndicators,
   type CardBillLine,
+  type ReconciliationSpread,
 } from "@/contracts/homeIndicators";
+
+import type { ReconciliationSet } from "@/contracts/reconciliation";
 
 import {
   readSpending,
@@ -29,7 +32,7 @@ import { formatDate } from "@/utils/dateFormat";
    prochaines factures des cartes de crédit (choix de Michel :
    la facture déjà émise n'est que dans le détail) ; détail
    par compte et par carte dans l'info-bulle. Aucun calcul
-   sur ces chiffres.
+   sur ces chiffres. Les deux lignes ouvrent le Ledger.
 
    Troisième ligne, « To allocate » : mouvements de
    spending/spending.json (le fichier de Spending, toujours à
@@ -40,7 +43,11 @@ import { formatDate } from "@/utils/dateFormat";
    Section « Follow-up » : allocations « To be reimbursed »
    (toutes années, calculées par le Mac), nombre, total et
    date de la plus ancienne, liste dans l'info-bulle ; ouvre
-   la vue « To be reimbursed » de Follow-up.
+   la vue « To be reimbursed » de Follow-up. Puis une ligne par
+   ensemble de rapprochement (Transfers, Off B/S) : écart In − Out
+   des allocations ouvertes sur 18 mois, calculé par le Mac, nombre
+   de lignes ouvertes de chaque côté, détail dans l'info-bulle ;
+   ouvre la page Reconciliation sur l'ensemble.
 
    Montant estimé (facture pas encore classée, prochaine
    facture) ou solde sans relevé (report ou aucun) : en
@@ -177,6 +184,58 @@ async function openToBeReimbursed() {
   });
 }
 
+const reconciliation =
+  computed(() =>
+    indicators.data.value?.reconciliation ?? []
+  );
+
+const RECONCILIATION_LABELS: Record<ReconciliationSet, string> = {
+  TRANSFERS: "Transfers",
+  OFF_BS: "Off B/S",
+};
+
+function reconciliationHint(
+  spread: ReconciliationSpread
+): string {
+  return spread.inCount || spread.outCount
+    ? `${spread.inCount} in · ${spread.outCount} out open`
+    : "all reconciled";
+}
+
+function reconciliationTitle(
+  spread: ReconciliationSpread
+): string {
+  const lines =
+    (count: number) =>
+      `${count} line${count === 1 ? "" : "s"}`;
+
+  return [
+    `In: ${lines(spread.inCount)}, ${formatAmount(spread.inChf)}`,
+    `Out: ${lines(spread.outCount)}, ${formatAmount(spread.outChf)}`,
+    ...(spread.oldestDate
+      ? [`Oldest open: ${formatDate(spread.oldestDate, "text")}`]
+      : []),
+    "Open lines of the last 18 months. Click to open Reconciliation.",
+  ].join("\n");
+}
+
+async function openReconciliation(
+  set: ReconciliationSet
+) {
+  await router.push({
+    name: "reconciliation",
+    query: {
+      set,
+    },
+  });
+}
+
+async function openLedger() {
+  await router.push({
+    name: "ledger",
+  });
+}
+
 async function openSpending() {
   await router.push({
     name: "spending",
@@ -240,6 +299,7 @@ const accountsTitle =
         (account.balanceDate ? ` (${shortDate(account.balanceDate)})` : "")
       ),
       ...(accounts.value?.incomplete ? [incompleteNote] : []),
+      "Click to open Ledger.",
     ].join("\n")
   );
 
@@ -267,6 +327,7 @@ const cardsTitle =
           : `  Last bill ${shortDate(card.lastBillDate)}: paid`,
       ]),
       ...(cards.value?.incomplete ? [incompleteNote] : []),
+      "Click to open Ledger.",
     ].join("\n")
   );
 </script>
@@ -293,8 +354,9 @@ const cardsTitle =
 
     <div
       v-if="accounts && accounts.items.length"
-      class="indicator-row indicator-grid"
+      class="indicator-row indicator-grid indicator-link"
       :title="accountsTitle"
+      @click="openLedger"
     >
       <span class="indicator-label">
         Banking accounts
@@ -320,8 +382,9 @@ const cardsTitle =
 
     <div
       v-if="cards && cards.items.length"
-      class="indicator-row indicator-grid"
+      class="indicator-row indicator-grid indicator-link"
       :title="cardsTitle"
+      @click="openLedger"
     >
       <span class="indicator-label">
         Credit cards
@@ -366,7 +429,7 @@ const cardsTitle =
   <!-- FOLLOW-UP -->
 
   <div
-    v-if="toBeReimbursed"
+    v-if="toBeReimbursed || reconciliation.length"
     class="indicator-section"
   >
     <div class="indicator-header indicator-grid">
@@ -378,6 +441,7 @@ const cardsTitle =
     </div>
 
     <div
+      v-if="toBeReimbursed"
       class="indicator-row indicator-grid indicator-link"
       :title="toBeReimbursedTitle"
       @click="openToBeReimbursed"
@@ -397,6 +461,26 @@ const cardsTitle =
 
       <span class="indicator-amount">
         {{ formatAmount(toBeReimbursed.totalChf) }}
+      </span>
+    </div>
+
+    <div
+      v-for="spread in reconciliation"
+      :key="spread.set"
+      class="indicator-row indicator-grid indicator-link"
+      :title="reconciliationTitle(spread)"
+      @click="openReconciliation(spread.set)"
+    >
+      <span class="indicator-label">
+        {{ RECONCILIATION_LABELS[spread.set] }}
+
+        <span class="indicator-hint">
+          {{ reconciliationHint(spread) }}
+        </span>
+      </span>
+
+      <span class="indicator-amount">
+        {{ formatAmount(spread.spreadChf) }}
       </span>
     </div>
   </div>

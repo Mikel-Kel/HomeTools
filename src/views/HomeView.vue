@@ -36,7 +36,10 @@ import {
 /* Libellé de l'environnement, affiché avec l'état du stockage. */
 import {
   environment,
+  hasCapability,
 } from "@/services/environment/environmentState";
+
+import { useRouter } from "vue-router";
 
 const {
   backend,
@@ -212,6 +215,29 @@ interface SecuritySummary
   (AppParameters.json) ; un titre désactivé, ou sans cours
   dans homeSummary.json, n’est pas affiché.
 */
+/* Clic sur un titre : détail de sa position dans Portfolio (par
+   l'ISIN, sinon la liste), avec la capacité seulement. */
+const router =
+  useRouter();
+
+const portfolioLink =
+  computed(() =>
+    hasCapability("portfolio")
+  );
+
+async function openPortfolio(
+  isin: string | null
+) {
+  if (!portfolioLink.value) {
+    return;
+  }
+
+  await router.push({
+    name: "portfolio",
+    query: isin ? { isin } : {},
+  });
+}
+
 const securities =
   computed<SecuritySummary[]>(() => {
     const quotes =
@@ -703,6 +729,8 @@ function performanceClass(
               v-for="security in securities"
               :key="security.code"
               class="summary-item"
+              :class="{ 'summary-link': portfolioLink }"
+              @click="openPortfolio(security.isin)"
             >
               <span
                 class="summary-code security-code"
@@ -1055,6 +1083,14 @@ span:not(:first-child) {
 
 .summary-item:last-child {
   border-bottom: none;
+}
+
+.summary-link {
+  cursor: pointer;
+}
+
+.summary-link:hover .summary-code {
+  color: var(--primary);
 }
 
 .summary-item

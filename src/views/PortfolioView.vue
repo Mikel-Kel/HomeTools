@@ -4,6 +4,10 @@ import {
   ref,
   watch,
 } from "vue";
+import {
+  useRoute,
+  useRouter,
+} from "vue-router";
 
 import PageHeader from "@/components/PageHeader.vue";
 import PortfolioPie from "@/components/portfolio/PortfolioPie.vue";
@@ -53,7 +57,8 @@ import {
    titres n'ont pas tous la même dernière date. Un clic sur
    une position ouvre son détail (PositionDetail) ; les cours
    sont chargés à la première ouverture et gardés (fichier
-   volumineux).
+   volumineux). ?isin=… (accueil) ouvre le détail de la position
+   du titre de cet ISIN, puis est retiré de l'adresse.
 
    Onglet Transactions : journal (TransactionsPanel).
    Titres : section « Portfolio » de Master data, à créer
@@ -126,6 +131,36 @@ const detailId =
       ? id
       : null;
   });
+
+/* ?isin=… : détail de la position du titre, sinon la liste. */
+const route =
+  useRoute();
+
+const router =
+  useRouter();
+
+watch(
+  [() => route.query.isin, portfolio],
+  async ([isin, value]) => {
+    if (typeof isin !== "string" || !value) {
+      return;
+    }
+
+    const security =
+      value.securities.find(item =>
+        item.isin?.toUpperCase() === isin.toUpperCase()
+      );
+
+    tab.value = "positions";
+    selectedId.value = security?.securityId ?? null;
+
+    const { isin: _isin, ...query } =
+      route.query;
+
+    await router.replace({ query });
+  },
+  { immediate: true }
+);
 
 /* Détail affiché : flèche retour de l'en-tête vers la liste. */
 const detailShown =

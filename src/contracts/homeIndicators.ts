@@ -8,12 +8,13 @@ import {
   ContractError,
   type JsonObject,
 } from "@/contracts/read";
+import type { ReconciliationSet } from "@/contracts/reconciliation";
 
 /* =========================
    settings/homeIndicators.json : indicateurs de l'accueil
 
    Contrat complet : ../Backend/docs/home-indicators-contract.md
-   (version 1.2). Écrit par home_indicators.py à la fin de chaque
+   (version 1.3). Écrit par home_indicators.py à la fin de chaque
    export du ledger (après un import, la nuit) ; le Mac calcule
    tout, la PWA affiche seulement.
 
@@ -44,7 +45,11 @@ import {
        "followUp": { "toBeReimbursed": {
          "count": 0, "totalChf": 0, "oldestDate": "…" | null,
          "items": [ { "valueDate": "…", "amount": 0,
-                      "comment": "…" } ] } } }
+                      "comment": "…" } ] } },
+       "reconciliation": { "since": "…",
+         "transfers" | "offBalanceSheet": {
+           "inCount": 0, "inChf": 0, "outCount": 0, "outChf": 0,
+           "spreadChf": 0, "oldestDate": "…" | null } } }
 
    Montants des cartes positifs (ce qui est dû). due : facture
    de lastBillDate pas encore payée (classée dans les archives,
@@ -56,6 +61,11 @@ import {
    « To be reimbursed », toutes années, de la plus ancienne à la
    plus récente (montant positif pour une dépense) ; absente
    d'un fichier plus ancien : aucune.
+
+   reconciliation (1.3) : allocations ouvertes (hors tags 4 et 39)
+   des ensembles du contrat de rapprochement sur 18 mois glissants
+   (depuis since), entrées, sorties et écart In − Out ; absente d'un
+   fichier plus ancien, ou ensemble absent : rien à afficher.
 
    Une version autre que 1 rend le fichier invalide.
 ========================= */
@@ -121,6 +131,22 @@ export interface ToBeReimbursed {
   items: ReimbursementItem[];
 }
 
+export interface ReconciliationSpread {
+  set: ReconciliationSet;
+  inCount: number;
+  inChf: number;
+  outCount: number;
+  outChf: number;
+  spreadChf: number;
+  oldestDate: string | null;
+}
+
+/* Clé de l'ensemble dans le fichier → ensemble de la page Reconciliation. */
+const RECONCILIATION_SECTIONS: ReadonlyArray<[string, ReconciliationSet]> = [
+  ["transfers", "TRANSFERS"],
+  ["offBalanceSheet", "OFF_BS"],
+];
+
 export interface HomeIndicators {
   updatedAt: string | null;
   accounts: HomeIndicatorTotal<HomeAccountBalance>;
@@ -128,6 +154,35 @@ export interface HomeIndicators {
     nextTotalChf: number;
   };
   toBeReimbursed: ToBeReimbursed | null;
+  reconciliation: ReconciliationSpread[];
+}
+
+function readReconciliation(
+  value: unknown
+): ReconciliationSpread[] {
+  const section =
+    asObject(value);
+
+  if (!section) {
+    return [];
+  }
+
+  return RECONCILIATION_SECTIONS.flatMap(([key, set]) => {
+    const item =
+      asObject(section[key]);
+
+    return item
+      ? [{
+          set,
+          inCount: asNumber(item.inCount),
+          inChf: asNumber(item.inChf),
+          outCount: asNumber(item.outCount),
+          outChf: asNumber(item.outChf),
+          spreadChf: asNumber(item.spreadChf),
+          oldestDate: asString(item.oldestDate) || null,
+        }]
+      : [];
+  });
 }
 
 function readToBeReimbursed(
@@ -278,5 +333,8 @@ export function readHomeIndicators(
       readToBeReimbursed(
         asObject(root.followUp)?.toBeReimbursed
       ),
+
+    reconciliation:
+      readReconciliation(root.reconciliation),
   };
 }
