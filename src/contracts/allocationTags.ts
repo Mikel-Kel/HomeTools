@@ -33,6 +33,12 @@ export const ALLOCATION_TAGS_FILE = "allocationTags.json";
 export const ACC_TAG_TYPE = "Acc" as const;
 
 /*
+  Tag réservé « Off budget » (../Backend/docs/tags-contract.md) :
+  seul tag hors budget, compté à part dans les agrégats.
+*/
+export const OFF_BUDGET_TAG_ID = 1;
+
+/*
   Tag réservé « To be reimbursed » (../Backend/docs/tags-contract.md,
   tags réservés) : dépense à rembourser ; une fois remboursée,
   elle passe au tag 3 « Reimbursed ».

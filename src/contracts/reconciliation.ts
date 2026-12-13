@@ -51,7 +51,7 @@ export const RECONCILIATION_CATEGORIES: Record<
 };
 
 /* Tag réservé « Off budget » : affiché, jamais changé ici (§ 3). */
-export const OFF_BUDGET_TAG_ID = 1;
+export { OFF_BUDGET_TAG_ID } from "@/contracts/allocationTags";
 
 /*
   Tag réservé « Paid elsewhere » (version 1.1) : réglé par un

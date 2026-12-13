@@ -14,7 +14,7 @@ import type { ReconciliationSet } from "@/contracts/reconciliation";
    settings/homeIndicators.json : indicateurs de l'accueil
 
    Contrat complet : ../Backend/docs/home-indicators-contract.md
-   (version 1.3). Écrit par home_indicators.py à la fin de chaque
+   (version 1.4). Écrit par home_indicators.py à la fin de chaque
    export du ledger (après un import, la nuit) ; le Mac calcule
    tout, la PWA affiche seulement.
 
@@ -49,7 +49,14 @@ import type { ReconciliationSet } from "@/contracts/reconciliation";
        "reconciliation": { "since": "…",
          "transfers" | "offBalanceSheet": {
            "inCount": 0, "inChf": 0, "outCount": 0, "outChf": 0,
-           "spreadChf": 0, "oldestDate": "…" | null } } }
+           "spreadChf": 0, "oldestDate": "…" | null } },
+       "offBudget": { "year": 2026, "count": 0, "totalChf": 0,
+         "previousYear": 2025, "previousTotalChf": 0,
+         "income": { "count": 0, "totalChf": 0 },
+         "categories": [ { "categoryId": 0, "label": "…",
+           "count": 0, "totalChf": 0,
+           "subCategories": [ { "subCategoryId": 0, "label": "…",
+             "count": 0, "totalChf": 0 } ] } ] } }
 
    Montants des cartes positifs (ce qui est dû). due : facture
    de lastBillDate pas encore payée (classée dans les archives,
@@ -66,6 +73,12 @@ import type { ReconciliationSet } from "@/contracts/reconciliation";
    des ensembles du contrat de rapprochement sur 18 mois glissants
    (depuis since), entrées, sorties et écart In − Out ; absente d'un
    fichier plus ancien, ou ensemble absent : rien à afficher.
+
+   offBudget (1.4) : dépenses au tag réservé 1 « Off budget »
+   de l'année courante entière (mois de référence), par
+   catégorie puis sous-catégorie, de la plus grosse à la plus
+   petite ; total de l'année précédente entière ; revenus hors
+   budget à part. Absente d'un fichier plus ancien : rien.
 
    Une version autre que 1 rend le fichier invalide.
 ========================= */
@@ -147,6 +160,27 @@ const RECONCILIATION_SECTIONS: ReadonlyArray<[string, ReconciliationSet]> = [
   ["offBalanceSheet", "OFF_BS"],
 ];
 
+export interface OffBudgetLine {
+  label: string;
+  count: number;
+  totalChf: number;
+}
+
+export interface OffBudgetCategory extends OffBudgetLine {
+  subCategories: OffBudgetLine[];
+}
+
+export interface OffBudget {
+  year: number;
+  count: number;
+  totalChf: number;
+  previousYear: number;
+  previousTotalChf: number;
+  incomeCount: number;
+  incomeChf: number;
+  categories: OffBudgetCategory[];
+}
+
 export interface HomeIndicators {
   updatedAt: string | null;
   accounts: HomeIndicatorTotal<HomeAccountBalance>;
@@ -155,6 +189,47 @@ export interface HomeIndicators {
   };
   toBeReimbursed: ToBeReimbursed | null;
   reconciliation: ReconciliationSpread[];
+  offBudget: OffBudget | null;
+}
+
+function readOffBudgetLine(
+  item: JsonObject
+): OffBudgetLine {
+  return {
+    label: asString(item.label),
+    count: asNumber(item.count),
+    totalChf: asNumber(item.totalChf),
+  };
+}
+
+function readOffBudget(
+  value: unknown
+): OffBudget | null {
+  const section =
+    asObject(value);
+
+  if (!section) {
+    return null;
+  }
+
+  const income =
+    asObject(section.income);
+
+  return {
+    year: asNumber(section.year),
+    count: asNumber(section.count),
+    totalChf: asNumber(section.totalChf),
+    previousYear: asNumber(section.previousYear),
+    previousTotalChf: asNumber(section.previousTotalChf),
+    incomeCount: asNumber(income?.count),
+    incomeChf: asNumber(income?.totalChf),
+    categories:
+      objects(section.categories).map(category => ({
+        ...readOffBudgetLine(category),
+        subCategories:
+          objects(category.subCategories).map(readOffBudgetLine),
+      })),
+  };
 }
 
 function readReconciliation(
@@ -336,5 +411,8 @@ export function readHomeIndicators(
 
     reconciliation:
       readReconciliation(root.reconciliation),
+
+    offBudget:
+      readOffBudget(root.offBudget),
   };
 }

@@ -27,7 +27,10 @@ import { useRemoteJson } from "@/composables/useRemoteJson";
 import { useAppBootstrap } from "@/composables/useAppBootstrap";
 import { useCategories } from "@/composables/useCategories";
 import { useAllocationTags } from "@/composables/allocations/useAllocationTags";
-import { TO_BE_REIMBURSED_TAG_ID } from "@/contracts/allocationTags";
+import {
+  OFF_BUDGET_TAG_ID,
+  TO_BE_REIMBURSED_TAG_ID,
+} from "@/contracts/allocationTags";
 import { useAppParameters } from "@/composables/useAppParameters";
 
 import {
@@ -220,34 +223,14 @@ const labelFilter =
   transversale ; année, période, nature, off-budget,
   catégories et tags n'y jouent plus (réglages grisés).
   Ouverte aussi par l'accueil (?filter=toBeReimbursed).
+  ?filter=offBudget (accueil) : dépenses de l'année courante
+  entière au tag réservé « Off budget », toutes catégories.
 */
 const toBeReimbursedOnly =
   usePersistentRef("followUp.toBeReimbursed", false);
 
 const route =
   useRoute();
-
-/* Demande de l'accueil : vue activée, puis adresse nettoyée. */
-watch(
-  () => route.query.filter,
-
-  filter => {
-    if (filter !== "toBeReimbursed") {
-      return;
-    }
-
-    toBeReimbursedOnly.value =
-      true;
-
-    void router.replace({
-      query: {},
-    });
-  },
-
-  {
-    immediate: true,
-  }
-);
 
 /*
   Tags retenus pour les allocations : vide = tous.
@@ -274,6 +257,40 @@ const filtersOpen =
 
 const natureFilter =
   usePersistentRef<NatureFilter>("followUp.natureFilter", "E");
+
+/* Demandes de l'accueil (?filter=…), appliquées puis adresse nettoyée. */
+watch(
+  () => route.query.filter,
+
+  filter => {
+    if (filter === "toBeReimbursed") {
+      toBeReimbursedOnly.value =
+        true;
+
+    } else if (filter === "offBudget") {
+      toBeReimbursedOnly.value = false;
+      year.value = new Date().getFullYear();
+      analysisScope.value = "FULL";
+      natureFilter.value = "E";
+      includeOffBudget.value = true;
+      labelFilter.value = "";
+      selectedCategory.value = "*";
+      selectedSubCategory.value = null;
+      tagFilter.value = [OFF_BUDGET_TAG_ID];
+
+    } else {
+      return;
+    }
+
+    void router.replace({
+      query: {},
+    });
+  },
+
+  {
+    immediate: true,
+  }
+);
 
 const followUpSpreadLimit =
   ref(10);

@@ -47,7 +47,11 @@ import { formatDate } from "@/utils/dateFormat";
    ensemble de rapprochement (Transfers, Off B/S) : écart In − Out
    des allocations ouvertes sur 18 mois, calculé par le Mac, nombre
    de lignes ouvertes de chaque côté, détail dans l'info-bulle ;
-   ouvre la page Reconciliation sur l'ensemble.
+   ouvre la page Reconciliation sur l'ensemble. Enfin « Off
+   budget » : dépenses hors budget de l'année (calculées par le
+   Mac), nombre et total de l'année précédente, détail par
+   catégorie dans l'info-bulle ; ouvre Follow-up filtré sur le
+   tag « Off budget » pour l'année.
 
    Montant estimé (facture pas encore classée, prochaine
    facture) ou solde sans relevé (report ou aucun) : en
@@ -217,6 +221,60 @@ function reconciliationTitle(
       : []),
     "Open lines of the last 18 months. Click to open Reconciliation.",
   ].join("\n");
+}
+
+const offBudget =
+  computed(() =>
+    indicators.data.value?.offBudget ?? null
+  );
+
+const offBudgetHint =
+  computed(() => {
+    const value =
+      offBudget.value;
+
+    if (!value) {
+      return "";
+    }
+
+    return (
+      (value.count
+        ? `${value.count} allocation${value.count === 1 ? "" : "s"}`
+        : "none") +
+      ` · ${value.previousYear}: ${formatAmount(value.previousTotalChf)}`
+    );
+  });
+
+const offBudgetTitle =
+  computed(() => {
+    const value =
+      offBudget.value;
+
+    if (!value) {
+      return "";
+    }
+
+    return [
+      ...value.categories.flatMap(category => [
+        `${category.label}: ${formatAmount(category.totalChf)}`,
+        ...category.subCategories.map(sub =>
+          `   ${sub.label}: ${formatAmount(sub.totalChf)}`
+        ),
+      ]),
+      ...(value.incomeCount
+        ? [`Off-budget income (not deducted): ${formatAmount(value.incomeChf)}`]
+        : []),
+      `Expenses of the whole year ${value.year}. Click to open Follow-up.`,
+    ].join("\n");
+  });
+
+async function openOffBudget() {
+  await router.push({
+    name: "followup",
+    query: {
+      filter: "offBudget",
+    },
+  });
 }
 
 async function openReconciliation(
@@ -429,7 +487,7 @@ const cardsTitle =
   <!-- FOLLOW-UP -->
 
   <div
-    v-if="toBeReimbursed || reconciliation.length"
+    v-if="toBeReimbursed || reconciliation.length || offBudget"
     class="indicator-section"
   >
     <div class="indicator-header indicator-grid">
@@ -481,6 +539,25 @@ const cardsTitle =
 
       <span class="indicator-amount">
         {{ formatAmount(spread.spreadChf) }}
+      </span>
+    </div>
+
+    <div
+      v-if="offBudget"
+      class="indicator-row indicator-grid indicator-link"
+      :title="offBudgetTitle"
+      @click="openOffBudget"
+    >
+      <span class="indicator-label">
+        Off budget
+
+        <span class="indicator-hint">
+          {{ offBudgetHint }}
+        </span>
+      </span>
+
+      <span class="indicator-amount">
+        {{ formatAmount(offBudget.totalChf) }}
       </span>
     </div>
   </div>

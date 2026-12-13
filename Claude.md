@@ -201,7 +201,7 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   `…_BATCH.json`) dans Rules. `allocRule` des types d'opération n'est plus lu ni envoyé (§ 27).
 
 - Indicateurs de l'accueil (`HomeIndicators.vue`, `src/components/home/`, au-dessus des marchés) : contrat
-  `../Backend/docs/home-indicators-contract.md` en version 1.3, lecteur `src/contracts/homeIndicators.ts`, fichier
+  `../Backend/docs/home-indicators-contract.md` en version 1.4, lecteur `src/contracts/homeIndicators.ts`, fichier
   `settings/homeIndicators.json` (facultatif) écrit par le Mac à chaque export du ledger. Soldes des comptes actifs
   hors cartes et total en CHF ; par carte de crédit (règle `creditCards` d'`AppParameters.json`, lue par le Mac
   seulement), facture due (classée, sinon estimée) et prochaine facture estimée, par devise, et total en CHF.
@@ -218,6 +218,10 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   (hors tags 4 et 39) sur 18 mois glissants, comme le filtre par défaut de la page (choix de Michel), nombre de lignes
   ouvertes de chaque côté, détail dans l'info-bulle ; recalculé par le Mac après chaque ATG, ré-allocation, release
   et la nuit. Clic : Reconciliation avec `?set=`.
+  Puis ligne « Off budget » (contrat 1.4, `offBudget`) : dépenses au tag réservé 1 de l'année courante entière
+  (mois de référence), nombre et total de l'année précédente entière (choix de Michel), détail par catégorie et
+  sous-catégorie dans l'info-bulle. Clic : Follow-up avec `?filter=offBudget` (année courante, FULL, dépenses,
+  tag 1, toutes catégories).
 - Vue « To be reimbursed » de Follow-up (pastille à côté de la recherche, état `followUp.toBeReimbursed`) : recherche
   transversale sur le tag `TO_BE_REIMBURSED_TAG_ID` (`src/contracts/allocationTags.ts`), toutes catégories, sans
   limite de mois, off-budget compris, sur toutes les années du suivi (`extraYears` de `FollowUpDetails`, années
@@ -337,7 +341,7 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   6. idem pour les flux hors bilan (Off B/S) entrants et sortants — 5 et 6 ensemble : nettoyage par la page
      « Reconciliation » (liste de revue du 2026-12-10 dans `30 - Finances`), puis lignes de l'accueil — fait
      (section « Follow-up », 18 mois glissants) ;
-  7. synthèse des dépenses hors budget ;
+  7. synthèse des dépenses hors budget — fait (ligne « Off budget » de la section « Follow-up ») ;
   8. prochains services des véhicules ;
   9. prochains contrôles des véhicules (SAN) ;
   10. vins à boire, et à boire dans les 12 prochains mois.
