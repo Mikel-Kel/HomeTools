@@ -12,6 +12,8 @@ import {
 } from "vue-router";
 
 import PageHeader from "@/components/PageHeader.vue";
+import ChipSelector from "@/components/ChipSelector.vue";
+import FiltersPanel from "@/components/ui/FiltersPanel.vue";
 import PillButton from "@/components/ui/PillButton.vue";
 import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 import StatusPill from "@/components/ui/StatusPill.vue";
@@ -28,7 +30,6 @@ import {
   OFF_BUDGET_TAG_ID,
   RECONCILED_TAG_ID,
   RECONCILIATION_CATEGORIES,
-  RECONCILIATION_TAG_IDS,
   type ReconciliationSet,
 } from "@/contracts/reconciliation";
 
@@ -50,21 +51,24 @@ import {
    Contrat : ../Backend/docs/reconciliation-contract.md.
    Deux ensembles distincts (Transfers, Off B/S), entrées et
    sorties côte à côte ; le statut (tag réservé) se change
-   sur la ligne, ou pour une sélection : « Mark as
-   Reconciled », ou « Mark as draft », qui renvoie les
-   mouvements dans Spending (ré-allocation, toutes leurs
-   allocations).
+   pour une sélection : « Mark as Reconciled », ou « Mark as
+   draft », qui renvoie les mouvements dans Spending
+   (ré-allocation, toutes leurs allocations). Sur la ligne,
+   « Pending » ; avec le filtre de tags « All » seulement, une
+   pastille du tag (rien pour une ligne sans tag).
+   Filtres : ensemble, période, texte (commentaire, libellé
+   bancaire ou partie ; commentaires existants proposés) et
+   tags présents sur les lignes de la période, dans le panneau
+   standard FiltersPanel (repliable). Reset : Transfers,
+   18 mois, tous les tags, sans texte (choix de Michel). Entrées
+   et sorties sur fond pastel distinct. Seule la liste défile
+   (page en colonne : l'en-tête ne se fait pas recouvrir).
    Aucun calcul publié : sommes des lignes affichées.
 ========================= */
 
 type PeriodFilter =
   | "M18"
   | "YEAR"
-  | "ALL";
-
-type StatusFilter =
-  | "OPEN"
-  | "RECONCILED"
   | "ALL";
 
 /* Période par défaut : les 18 derniers mois (choix de Michel). */
@@ -87,15 +91,6 @@ const periodOptions: {
 }[] = [
   { value: "M18", label: `${DEFAULT_PERIOD_MONTHS} months` },
   { value: "YEAR", label: String(currentYear) },
-  { value: "ALL", label: "All" },
-];
-
-const statusOptions: {
-  value: StatusFilter;
-  label: string;
-}[] = [
-  { value: "OPEN", label: "Open" },
-  { value: "RECONCILED", label: "Reconciled" },
   { value: "ALL", label: "All" },
 ];
 
@@ -161,8 +156,25 @@ const selectedSet =
 const period =
   usePersistentRef<PeriodFilter>("reconciliation.period", "M18");
 
-const status =
-  usePersistentRef<StatusFilter>("reconciliation.status", "OPEN");
+/* Texte recherché (sans accents ni casse). */
+const search =
+  usePersistentRef<string>("reconciliation.search", "");
+
+/* Tags retenus ; [] = tous (pastille « All »). */
+const tagFilter =
+  usePersistentRef<number[]>("reconciliation.tags", []);
+
+/* Panneau des filtres ouvert (en-tête « Filters »). */
+const filtersOpen =
+  usePersistentRef<boolean>("reconciliation.filtersOpen", true);
+
+/* Filtres par défaut (choix de Michel). */
+function resetFilters() {
+  selectedSet.value = "TRANSFERS";
+  period.value = "M18";
+  tagFilter.value = [];
+  search.value = "";
+}
 
 /* Ensemble demandé par l'accueil (?set=TRANSFERS|OFF_BS), puis adresse nettoyée. */
 const route =
@@ -220,23 +232,82 @@ const periodStart =
     return "";
   });
 
-function matchesStatus(
+function normalizeText(
+  value: string
+): string {
+  return value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .trim();
+}
+
+function matchesTag(
   item: FollowUpDetailItem
 ): boolean {
-  const reconciled =
-    item.tagId === RECONCILED_TAG_ID;
-
-  switch (status.value) {
-    case "OPEN":
-      return !reconciled;
-
-    case "RECONCILED":
-      return reconciled;
-
-    default:
-      return true;
-  }
+  return (
+    !tagFilter.value.length ||
+    tagFilter.value.includes(currentTag(item))
+  );
 }
+
+function matchesSearch(
+  item: FollowUpDetailItem
+): boolean {
+  const wanted =
+    normalizeText(search.value);
+
+  if (!wanted) {
+    return true;
+  }
+
+  return normalizeText(
+    [item.description, item.bankDescription, partyLabel(item.partyId)].join(" ")
+  ).includes(wanted);
+}
+
+/* Lignes de l'ensemble choisi, toutes périodes. */
+const setLines =
+  computed(() => {
+    const { inCategoryId, outCategoryId } =
+      RECONCILIATION_CATEGORIES[selectedSet.value];
+
+    return lines.value.filter(item =>
+      item.categoryId === inCategoryId ||
+      item.categoryId === outCategoryId
+    );
+  });
+
+/* Lignes de l'ensemble dans la période choisie. */
+const periodLines =
+  computed(() =>
+    setLines.value.filter(item =>
+      item.allocationDate >= periodStart.value
+    )
+  );
+
+/* Pastilles : tags présents sur les lignes de la période. */
+const tagChipItems =
+  computed(() =>
+    [...new Set(periodLines.value.map(currentTag))]
+      .sort((a, b) => a - b)
+      .map(tagId => ({
+        id: tagId,
+        label: tagLabel(tagId),
+      }))
+  );
+
+/* Commentaires existants de la période, proposés par la recherche. */
+const searchSuggestions =
+  computed(() =>
+    [
+      ...new Set(
+        periodLines.value
+          .map(item => item.description.trim())
+          .filter(Boolean)
+      ),
+    ].sort((a, b) => a.localeCompare(b))
+  );
 
 function sideLines(
   categoryId: number
@@ -245,7 +316,8 @@ function sideLines(
     .filter(item =>
       item.categoryId === categoryId &&
       item.allocationDate >= periodStart.value &&
-      matchesStatus(item)
+      matchesTag(item) &&
+      matchesSearch(item)
     )
     .sort((a, b) =>
       b.allocationDate.localeCompare(a.allocationDate) ||
@@ -296,7 +368,7 @@ function keyOf(
 }
 
 watch(
-  [selectedSet, period, status],
+  [selectedSet, period, tagFilter, search],
   () => {
     selection.value = new Set();
   }
@@ -441,52 +513,17 @@ function tagLabel(
   return tagsStore.getTag(tagId)?.tagName ?? `Tag ${tagId}`;
 }
 
-const statusChoices =
-  computed(() =>
-    RECONCILIATION_TAG_IDS.map(tagId => ({
-      value: tagId as number,
-      label: tagLabel(tagId),
-    }))
-  );
-
 function currentTag(
   item: FollowUpDetailItem
 ): number {
   return item.tagId ?? 0;
 }
 
-/* Tag non proposé (non réservé) : affiché, remplaçable. */
-function hasOtherTag(
+/* Pastille du statut : avec le filtre « All » seulement, hors lignes sans tag. */
+function showsTagPill(
   item: FollowUpDetailItem
 ): boolean {
-  return !statusChoices.value.some(choice => choice.value === currentTag(item));
-}
-
-async function changeTag(
-  item: FollowUpDetailItem,
-  event: Event
-) {
-  const select =
-    event.target as HTMLSelectElement;
-
-  const tagId =
-    Number(select.value);
-
-  /* Le menu garde le statut actuel jusqu'au traitement. */
-  select.value =
-    String(currentTag(item));
-
-  if (tagId === currentTag(item)) {
-    return;
-  }
-
-  await setTags([
-    {
-      fitid: item.allocationId,
-      nb: item.allocationNb,
-      tagId,
-    },
-  ]);
+  return !tagFilter.value.length && currentTag(item) !== 0;
 }
 
 function partyLabel(
@@ -515,210 +552,218 @@ const sides =
 </script>
 
 <template>
-  <PageHeader
-    title="Reconciliation"
-    icon="reco"
-  />
+  <div class="reconciliation-page">
+    <PageHeader
+      title="Reconciliation"
+      icon="reco"
+    />
 
-  <div
-    v-if="!storageReady"
-    class="loading-state"
-  >
-    {{ storageUnavailableMessage || "Storage not available." }}
-  </div>
-
-  <div
-    v-else-if="error"
-    class="loading-state error"
-  >
-    {{ error }}
-  </div>
-
-  <div
-    v-else-if="!loaded"
-    class="loading-state"
-  >
-    Loading allocations…
-  </div>
-
-  <div
-    v-else
-    class="reconciliation-scroll"
-  >
-    <div class="sticky-zone">
-      <div class="filters">
-        <SegmentedControl
-          v-model="selectedSet"
-          :options="setOptions"
-        />
-
-        <SegmentedControl
-          v-model="period"
-          :options="periodOptions"
-        />
-
-        <SegmentedControl
-          v-model="status"
-          :options="statusOptions"
-        />
-      </div>
-
-      <div class="totals">
-        <span>In <strong>{{ formatAmount(inTotal) }}</strong></span>
-        <span>Out <strong>{{ formatAmount(outTotal) }}</strong></span>
-
-        <span>
-          Spread
-          <strong
-            :class="{
-              positive: inTotal - outTotal > 0.005,
-              negative: inTotal - outTotal < -0.005,
-            }"
-          >
-            {{ formatAmount(inTotal - outTotal, { showPlus: true }) }}
-          </strong>
-        </span>
-      </div>
-
-      <div
-        v-if="selectedCount"
-        class="selection-bar"
-      >
-        <span>
-          {{ selectedCount }} selected · In − Out
-          <strong>{{ formatAmount(selectedSpread, { showPlus: true }) }}</strong>
-        </span>
-
-        <PillButton
-          variant="primary"
-          :disabled="!selectionToReconcile.length || sending"
-          @click="reconcileSelection"
-        >
-          Mark as Reconciled
-        </PillButton>
-
-        <PillButton
-          :disabled="!selectionMovements.length || sending"
-          title="Back to Spending as a draft: all the allocations of each transaction are removed"
-          @click="draftSelection"
-        >
-          Mark as draft
-        </PillButton>
-
-        <PillButton @click="clearSelection">
-          Clear
-        </PillButton>
-      </div>
-
-      <p
-        v-if="message"
-        class="request-message"
-        :class="messageTone"
-      >
-        {{ message }}
-      </p>
+    <div
+      v-if="!storageReady"
+      class="loading-state"
+    >
+      {{ storageUnavailableMessage || "Storage not available." }}
     </div>
 
-    <div class="columns">
-      <section
-        v-for="side in sides"
-        :key="side.key"
-        class="column"
-      >
-        <header class="column-header">
-          <h2>{{ side.label }}</h2>
+    <div
+      v-else-if="error"
+      class="loading-state error"
+    >
+      {{ error }}
+    </div>
 
-          <span class="column-count">
-            {{ side.lines.length }} · {{ formatAmount(side.total) }}
-          </span>
-        </header>
+    <div
+      v-else-if="!loaded"
+      class="loading-state"
+    >
+      Loading allocations…
+    </div>
 
-        <p
-          v-if="!side.lines.length"
-          class="empty"
+    <div
+      v-else
+      class="reconciliation-scroll"
+    >
+      <div class="sticky-zone">
+        <FiltersPanel
+          v-model:open="filtersOpen"
+          @reset="resetFilters"
         >
-          No allocation.
-        </p>
-
-        <ul
-          v-else
-          class="lines"
-        >
-          <li
-            v-for="item in side.lines"
-            :key="keyOf(item)"
-            class="line"
-            :class="{
-              selected: selection.has(keyOf(item)),
-              reconciled: item.tagId === RECONCILED_TAG_ID,
-            }"
-          >
-            <input
-              type="checkbox"
-              class="line-check"
-              :checked="selection.has(keyOf(item))"
-              :disabled="isPending(item)"
-              @change="toggleSelection(item)"
+          <div class="filters">
+            <SegmentedControl
+              v-model="selectedSet"
+              :options="setOptions"
             />
 
-            <div
-              class="line-main"
-              @click="toggleSelection(item)"
+            <SegmentedControl
+              v-model="period"
+              :options="periodOptions"
+            />
+          </div>
+
+          <ChipSelector
+            v-model="tagFilter"
+            class="tag-filter"
+            label="Tag"
+            :items="tagChipItems"
+            :multiple="true"
+          />
+
+          <input
+            v-model="search"
+            class="text-filter"
+            type="search"
+            list="reconciliation-texts"
+            placeholder="Search text…"
+            autocomplete="off"
+          />
+
+          <datalist id="reconciliation-texts">
+            <option
+              v-for="text in searchSuggestions"
+              :key="text"
+              :value="text"
+            />
+          </datalist>
+        </FiltersPanel>
+
+        <div class="totals">
+          <span class="total-in">In <strong>{{ formatAmount(inTotal) }}</strong></span>
+
+          <span class="total-spread">
+            Spread
+            <strong
+              :class="{
+                positive: inTotal - outTotal > 0.005,
+                negative: inTotal - outTotal < -0.005,
+              }"
             >
-              <div class="line-top">
-                <span class="line-date">{{ formatDate(item.allocationDate) }}</span>
-                <span class="line-party">{{ partyLabel(item.partyId) }}</span>
-                <span class="line-amount">{{ formatAmount(item.amount) }}</span>
+              {{ formatAmount(inTotal - outTotal, { showPlus: true }) }}
+            </strong>
+          </span>
+
+          <span class="total-out">Out <strong>{{ formatAmount(outTotal) }}</strong></span>
+        </div>
+
+        <div
+          v-if="selectedCount"
+          class="selection-bar"
+        >
+          <span>
+            {{ selectedCount }} selected · In − Out
+            <strong>{{ formatAmount(selectedSpread, { showPlus: true }) }}</strong>
+          </span>
+
+          <PillButton
+            variant="primary"
+            :disabled="!selectionToReconcile.length || sending"
+            @click="reconcileSelection"
+          >
+            Mark as Reconciled
+          </PillButton>
+
+          <PillButton
+            :disabled="!selectionMovements.length || sending"
+            title="Back to Spending as a draft: all the allocations of each transaction are removed"
+            @click="draftSelection"
+          >
+            Mark as draft
+          </PillButton>
+
+          <PillButton @click="clearSelection">
+            Clear
+          </PillButton>
+        </div>
+
+        <p
+          v-if="message"
+          class="request-message"
+          :class="messageTone"
+        >
+          {{ message }}
+        </p>
+      </div>
+
+      <div class="columns">
+        <section
+          v-for="side in sides"
+          :key="side.key"
+          class="column"
+          :class="`column-${side.key}`"
+        >
+          <header class="column-header">
+            <h2>{{ side.label }}</h2>
+
+            <span class="column-count">
+              {{ side.lines.length }} · {{ formatAmount(side.total) }}
+            </span>
+          </header>
+
+          <p
+            v-if="!side.lines.length"
+            class="empty"
+          >
+            No allocation.
+          </p>
+
+          <ul
+            v-else
+            class="lines"
+          >
+            <li
+              v-for="item in side.lines"
+              :key="keyOf(item)"
+              class="line"
+              :class="{
+                selected: selection.has(keyOf(item)),
+                reconciled: item.tagId === RECONCILED_TAG_ID,
+              }"
+            >
+              <input
+                type="checkbox"
+                class="line-check"
+                :checked="selection.has(keyOf(item))"
+                :disabled="isPending(item)"
+                @change="toggleSelection(item)"
+              />
+
+              <div
+                class="line-main"
+                @click="toggleSelection(item)"
+              >
+                <div class="line-top">
+                  <span class="line-date">{{ formatDate(item.allocationDate) }}</span>
+                  <span class="line-party">{{ partyLabel(item.partyId) }}</span>
+                  <span class="line-amount">{{ formatAmount(item.amount) }}</span>
+                </div>
+
+                <div class="line-text">
+                  {{ lineText(item) }}
+                </div>
               </div>
 
-              <div class="line-text">
-                {{ lineText(item) }}
-              </div>
-            </div>
-
-            <div class="line-status">
-              <StatusPill
-                v-if="isPending(item)"
-                tone="warning"
+              <div
+                v-if="isPending(item) || showsTagPill(item)"
+                class="line-status"
               >
-                Pending
-              </StatusPill>
+                <StatusPill
+                  v-if="isPending(item)"
+                  tone="warning"
+                >
+                  Pending
+                </StatusPill>
 
-              <StatusPill
-                v-else-if="item.tagId === OFF_BUDGET_TAG_ID"
-                dashed
-              >
-                {{ tagLabel(OFF_BUDGET_TAG_ID) }}
-              </StatusPill>
-
-              <select
-                v-else
-                class="status-select"
-                :class="{ reconciled: item.tagId === RECONCILED_TAG_ID }"
-                :value="currentTag(item)"
-                :disabled="sending"
-                @change="changeTag(item, $event)"
-              >
-                <option
-                  v-if="hasOtherTag(item)"
-                  :value="currentTag(item)"
-                  disabled
+                <StatusPill
+                  v-else
+                  :tone="item.tagId === RECONCILED_TAG_ID ? 'positive' : 'neutral'"
+                  :dashed="item.tagId === OFF_BUDGET_TAG_ID"
                 >
                   {{ tagLabel(currentTag(item)) }}
-                </option>
-
-                <option
-                  v-for="choice in statusChoices"
-                  :key="choice.value"
-                  :value="choice.value"
-                >
-                  {{ choice.label }}
-                </option>
-              </select>
-            </div>
-          </li>
-        </ul>
-      </section>
+                </StatusPill>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
     </div>
   </div>
 </template>
@@ -733,8 +778,17 @@ const sides =
   color: var(--negative);
 }
 
+/* Page en colonne à la hauteur de l'écran : seule la liste défile. */
+.reconciliation-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+
 .reconciliation-scroll {
-  height: calc(100vh - 64px);
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: var(--bg);
@@ -761,13 +815,35 @@ const sides =
   gap: 0.5rem 1rem;
 }
 
+/* Libellé « Tag » rapproché de ses pastilles. */
+.sticky-zone .tag-filter {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.75rem;
+}
+
+/* Sous les filtres, séparées par un trait : In à gauche, Spread au milieu, Out à droite. */
 .totals {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.5rem;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 1rem;
+
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
 
   color: var(--text-soft);
   font-size: var(--font-size-sm);
+}
+
+.total-in {
+  justify-self: start;
+}
+
+.total-spread {
+  justify-self: center;
+}
+
+.total-out {
+  justify-self: end;
 }
 
 .totals strong,
@@ -808,6 +884,25 @@ const sides =
   color: var(--negative);
 }
 
+.text-filter {
+  width: 100%;
+  max-width: 320px;
+  padding: 7px 12px;
+
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.text-filter::placeholder {
+  color: var(--text-soft);
+  opacity: 0.6;
+}
+
 .columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -822,19 +917,42 @@ const sides =
   }
 }
 
+/* Fond pastel : vert pour les entrées, rouge pour les sorties. */
+.column {
+  --side-color: var(--primary);
+
+  padding: 0.5rem 0.75rem 0.75rem;
+
+  background: color-mix(in srgb, var(--side-color) 7%, var(--bg));
+  border-radius: 10px;
+}
+
+.column-in {
+  --side-color: var(--positive);
+}
+
+.column-out {
+  --side-color: var(--negative);
+}
+
+/* Fond sombre : teinte plus marquée pour rester visible. */
+[data-theme="dark"] .column {
+  background: color-mix(in srgb, var(--side-color) 16%, var(--bg));
+}
+
 .column-header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
 
   padding-bottom: 0.35rem;
-  border-bottom: 2px solid var(--primary);
+  border-bottom: 2px solid var(--side-color);
 }
 
 .column-header h2 {
   margin: 0;
 
-  color: var(--primary);
+  color: var(--side-color);
   font-size: var(--font-size-md);
   text-transform: uppercase;
 }
@@ -921,25 +1039,14 @@ const sides =
 
 .line-status {
   flex: none;
-  width: 9.5rem;
-
-  display: flex;
-  justify-content: flex-end;
 }
 
-.status-select {
-  width: 100%;
-  padding: 0.2rem 0.3rem;
+/* Pastilles discrètes, comme la deuxième ligne. */
+.line-status :deep(.status-pill) {
+  padding: 0 6px;
 
-  color: var(--text);
-  font-size: var(--font-size-sm);
-
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.status-select.reconciled {
-  color: var(--positive);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+  line-height: 1.4;
 }
 </style>

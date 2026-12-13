@@ -411,6 +411,12 @@ async function openBudget() {
   });
 }
 
+async function openReconciliation() {
+  await router.push({
+    name: "reconciliation",
+  });
+}
+
 async function openLedger() {
   await router.push({
     name: "ledger",
@@ -844,11 +850,11 @@ onBeforeUnmount(() => {
       <div class="header-actions">
         <div class="header-group">
           <AppIcon
-            name="budget"
+            name="reco"
             :size="32"
             class="header-icon"
-            title="Budget"
-            @click="openBudget"
+            title="Reconciliation"
+            @click="openReconciliation"
           />
 
           <AppIcon
@@ -857,6 +863,14 @@ onBeforeUnmount(() => {
             class="header-icon"
             title="Ledger"
             @click="openLedger"
+          />
+
+          <AppIcon
+            name="budget"
+            :size="32"
+            class="header-icon"
+            title="Budget"
+            @click="openBudget"
           />
         </div>
 

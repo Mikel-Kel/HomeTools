@@ -75,9 +75,14 @@ const router =
   useRouter();
 
 /* Budget : hors du menu, ouvert par l'icône de l'en-tête. */
+/* Budget filtré sur la catégorie choisie ici, s'il y en a une. */
 async function openBudget() {
   await router.push({
     name: "budget",
+    query:
+      selectedCategory.value === "*"
+        ? {}
+        : { category: selectedCategory.value },
   });
 }
 

@@ -75,7 +75,9 @@ après chaque navigation, au retour au premier plan et toutes les 30 min (au plu
   de la route (garde du routeur, retour à l'accueil sans la capacité).
   Appareils cibles : Mac et iPad (pas d'iPhone).
 - Composants d'interface communs dans `src/components/ui/` : `PillButton`, `SegmentedControl`, `StatusPill`, `ScrollRow`
-  (rangée défilante « ‹ › », aussi utilisée par `ChipSelector`). Les utiliser plutôt que de redéfinir des styles locaux.
+  (rangée défilante « ‹ › », aussi utilisée par `ChipSelector`), `FiltersPanel` (présentation standard des filtres
+  d'une page, choix de Michel : en-tête « Filters » repliable, Reset à sa droite ; utilisé par Reconciliation, les
+  autres pages ont encore leur propre en-tête). Les utiliser plutôt que de redéfinir des styles locaux.
 - Fichiers JSON publiés par le Mac : les lire avec `useRemoteJson` (`src/composables/useRemoteJson.ts`), qui attend le stockage,
   charge, surveille et recharge sans clignotement, et les convertir avec la fonction de lecture de leur contrat
   (`src/contracts/<domaine>.ts`, helpers dans `src/contracts/read.ts`). Les types et noms de fichiers du contrat vivent dans ce dossier.
@@ -169,7 +171,8 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
     Michel le valide en classant. Alias `IBAN <iban>` des parties créés par le lot 2 du contrat (2026-11-19).
 
 - Budget (`BudgetView.vue`, route `/budget`, niveau 2, flèche retour) : hors de `navigation.ts`, ouverte par l'icône de l'en-tête de Spending et
-  de Follow-up (rattachée à Follow-up par `related`). Contrat d'échange dans `../Backend/docs/budget-contract.md`
+  de Follow-up (rattachée à Follow-up par `related` ; depuis Follow-up filtré sur une catégorie, `?category=`
+  la reprend). Contrat d'échange dans `../Backend/docs/budget-contract.md`
   (section `years` de `budget.json`, événements `PWA-BUD_…`, journal `budgetLog-<année>.json`).
   Saisie en brouillon par année (`src/composables/useBudgetDraft.ts`, localStorage préfixé) : « Save all » envoie un seul
   `BUDGET_BATCH_UPDATED` (`PWA-BUD_…_BATCH.json`) ; `BUDGET_UPDATED` n'est plus émis. Suppression d'une ligne et création
@@ -219,12 +222,13 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   limite de mois, off-budget compris, sur toutes les années du suivi (`extraYears` de `FollowUpDetails`, années
   relues à chaque changement du dossier) ; année, période, nature, off-budget, catégories et tags grisés.
 
-- Rapprochement (`ReconciliationView.vue`, route `/reconciliation`, niveau 2, icône de l'en-tête de Follow-up,
-  rattachée à Follow-up par `related`) : contrat `../Backend/docs/reconciliation-contract.md` en version 1.1 (constantes
+- Rapprochement (`ReconciliationView.vue`, route `/reconciliation`, niveau 2, icône de l'en-tête de Follow-up et de
+  Spending, rattachée à Follow-up par `related`) : contrat `../Backend/docs/reconciliation-contract.md` en version 1.1 (constantes
   dans `src/contracts/reconciliation.ts`). Deux ensembles distincts, Transfers (catégories 16 In / 17 Out) et Off B/S
-  (18 / 19), entrées et sorties côte à côte ; filtres période (18 mois par défaut, choix de Michel ; année ; tout) et
-  statut (Open = tout sauf Reconciled) ; totaux et écart des lignes affichées ; sélection avec son écart In − Out et
-  « Mark as Reconciled » ou « Mark as draft ». Statut sur la ligne : tags 0, 2, 3, 4 et 39 seulement (choix de Michel), tag 1 sans menu de statut.
+  (18 / 19), entrées et sorties côte à côte ; filtres période (18 mois par défaut, choix de Michel ; année ; tout),
+  texte (commentaire, libellé bancaire, partie ; commentaires existants proposés) et pastilles des tags présents
+  dans la période ; Reset (défaut) : Transfers, 18 mois, tous les tags, sans texte ; entrées et sorties sur fond pastel vert / rouge ; totaux et écart des lignes affichées ; sélection avec son écart In − Out et
+  « Mark as Reconciled » ou « Mark as draft ». Statut changé par sélection seulement (plus de menu sur la ligne, choix de Michel) ; pastille du tag sur la ligne avec le filtre « All » seulement.
   Lignes lues dans tous les `FollowUpDetails-<année>.json` (`useReconciliation`, `src/composables/reconciliation/`,
   fichiers relus seulement si leur date change) ; événement `PWA-ATG_…` (`ALLOCATION_TAGS_SET`, 500 lignes au plus) ;
   « Pending » d'après les ATG de `events/` et `events/processing/`, message du statut du Mac pour les demandes d'ici.

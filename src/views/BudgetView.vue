@@ -5,7 +5,10 @@ import {
   watch,
 } from "vue";
 
-import { useRouter } from "vue-router";
+import {
+  useRoute,
+  useRouter,
+} from "vue-router";
 
 import PageHeader from "@/components/PageHeader.vue";
 import ChipSelector from "@/components/ChipSelector.vue";
@@ -75,6 +78,10 @@ import {
    attend le Mac (5 minutes au plus). Suppression d'une
    ligne et création d'année restent immédiates, hors
    brouillon.
+
+   ?category=<id> (Follow-up filtré sur une catégorie) :
+   filtre sur cette catégorie, nature élargie à « All » si
+   elle l'excluait, puis adresse nettoyée.
 ========================= */
 
 type NatureFilter =
@@ -200,6 +207,42 @@ const categoryId =
 
 const openOnly =
   usePersistentRef("budget.openOnly", false);
+
+/* Catégorie demandée par Follow-up, appliquée une fois les catégories chargées. */
+const route =
+  useRoute();
+
+watch(
+  [() => route.query.category, () => categoriesStore.categories.value],
+
+  ([value]) => {
+    if (typeof value !== "string") {
+      return;
+    }
+
+    const category =
+      categoriesStore.getCategory(Number(value));
+
+    if (!category) {
+      return;
+    }
+
+    categoryId.value =
+      category.id;
+
+    if (nature.value !== "-" && nature.value !== category.nature) {
+      nature.value = "-";
+    }
+
+    void router.replace({
+      query: {},
+    });
+  },
+
+  {
+    immediate: true,
+  }
+);
 
 const budgetYears =
   computed(() =>
