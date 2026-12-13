@@ -76,8 +76,9 @@ après chaque navigation, au retour au premier plan et toutes les 30 min (au plu
   Appareils cibles : Mac et iPad (pas d'iPhone).
 - Composants d'interface communs dans `src/components/ui/` : `PillButton`, `SegmentedControl`, `StatusPill`, `ScrollRow`
   (rangée défilante « ‹ › », aussi utilisée par `ChipSelector`), `FiltersPanel` (présentation standard des filtres
-  d'une page, choix de Michel : en-tête « Filters » repliable, Reset à sa droite ; utilisé par Reconciliation, les
-  autres pages ont encore leur propre en-tête). Les utiliser plutôt que de redéfinir des styles locaux.
+  d'une page, choix de Michel : en-tête « Filters » repliable, Reset à sa droite ; utilisé par Reconciliation, Follow-up,
+  Documents, `MovementFilters` (Spending, Ledger) et `TransactionFilters` (Portfolio) ; toute nouvelle page à filtres
+  s'en sert). Les utiliser plutôt que de redéfinir des styles locaux.
 - Fichiers JSON publiés par le Mac : les lire avec `useRemoteJson` (`src/composables/useRemoteJson.ts`), qui attend le stockage,
   charge, surveille et recharge sans clignotement, et les convertir avec la fonction de lecture de leur contrat
   (`src/contracts/<domaine>.ts`, helpers dans `src/contracts/read.ts`). Les types et noms de fichiers du contrat vivent dans ce dossier.

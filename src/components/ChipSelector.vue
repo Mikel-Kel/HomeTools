@@ -6,6 +6,9 @@ import ScrollRow from "@/components/ui/ScrollRow.vue"
 
 /* =========================
    Props
+
+   Slot « after » : éléments toujours visibles à droite des
+   pastilles (ex. dates From et To après les années).
 ========================= */
 const props = defineProps({
   label: String,
@@ -130,6 +133,13 @@ const isAllActive = computed(() => {
       >
         {{ item.label }}
       </PillButton>
+
+      <template
+        v-if="$slots.after"
+        #after
+      >
+        <slot name="after" />
+      </template>
     </ScrollRow>
   </div>
 </template>

@@ -13,7 +13,9 @@ import {
    défilement au doigt (iPad) reste possible.
 
    Slot « fixed » : éléments toujours visibles, à gauche
-   (ex. « All » d’un ChipSelector).
+   (ex. « All » d’un ChipSelector) ; slot « after » : toujours
+   visibles, à droite des éléments défilants (ex. dates From
+   et To après les années).
 ========================= */
 
 defineProps<{
@@ -154,6 +156,13 @@ onBeforeUnmount(() => {
     >
       ›
     </button>
+
+    <div
+      v-if="$slots.after"
+      class="scroll-after"
+    >
+      <slot name="after" />
+    </div>
   </div>
 </template>
 
@@ -175,6 +184,16 @@ onBeforeUnmount(() => {
 
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+.scroll-after {
+  flex: none;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  margin-left: 10px;
 }
 
 .scroll-content::-webkit-scrollbar {

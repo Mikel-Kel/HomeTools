@@ -8,7 +8,7 @@ import {
 
 import PageHeader from "@/components/PageHeader.vue";
 import ChipSelector from "@/components/ChipSelector.vue";
-import PillButton from "@/components/ui/PillButton.vue";
+import FiltersPanel from "@/components/ui/FiltersPanel.vue";
 import StatusPill from "@/components/ui/StatusPill.vue";
 import ArchiveDocumentSheet from "@/components/archive/DocumentArchivingSheet.vue";
 import ArchiveTable from "@/components/archive/ArchiveTable.vue";
@@ -778,205 +778,174 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else>
-        <section class="filters">
-          <header
-            class="filters-header clickable"
-            @click="
-              filtersOpen =
-                !filtersOpen
+        <FiltersPanel
+          v-model:open="filtersOpen"
+          @reset="resetFilters"
+        >
+          <ChipSelector
+            v-model="selectedFolder"
+            label="Documents"
+            :items="folderItems"
+            :show-all="true"
+            :align-with-content="true"
+          />
+
+          <ChipSelector
+            v-if="
+              subFolderItems.length
             "
-          >
-            <span class="arrow">
-              {{
-                filtersOpen
-                  ? "▼"
-                  : "►"
-              }}
-            </span>
-
-            <span class="filters-title">
-              Filters
-            </span>
-
-            <PillButton
-              v-if="filtersOpen"
-              @click.stop="
-                resetFilters
-              "
-            >
-              Reset
-            </PillButton>
-          </header>
+            v-model="
+              selectedSubFolder
+            "
+            label="Type"
+            :items="
+              subFolderItems
+            "
+            :show-all="true"
+            :align-with-content="
+              true
+            "
+          />
 
           <div
-            v-if="filtersOpen"
-            class="filters-body"
+            v-if="
+              tagsStore.tags.value
+                .length
+            "
+            class="filter-row with-label"
           >
-            <ChipSelector
-              v-model="selectedFolder"
-              label="Documents"
-              :items="folderItems"
-              :show-all="true"
-              :align-with-content="true"
-            />
+            <span class="filter-label">
+              Tags
+            </span>
 
-            <ChipSelector
-              v-if="
-                subFolderItems.length
-              "
-              v-model="
-                selectedSubFolder
-              "
-              label="Type"
-              :items="
-                subFolderItems
-              "
-              :show-all="true"
-              :align-with-content="
-                true
-              "
-            />
+            <div class="chip-line">
+              <button
+                type="button"
+                class="chip"
+                :class="{
+                  active:
+                    selectedTags
+                      .length === 0
+                }"
+                @click="
+                  selectedTags = []
+                "
+              >
+                None
+              </button>
 
-            <div
-              v-if="
-                tagsStore.tags.value
-                  .length
-              "
-              class="filter-row with-label"
-            >
-              <span class="filter-label">
-                Tags
-              </span>
+              <div
+                v-for="
+                  tag
+                  in tagsStore.tags.value
+                "
+                :key="tag.id"
+                class="tag-dot"
+                :class="{
+                  active:
+                    selectedTags.includes(
+                      tag.id
+                    )
+                }"
+                :style="{
+                  backgroundColor:
+                    tag.color
+                }"
+                @click="
+                  toggleFilterTag(
+                    tag.id
+                  )
+                "
+                @mouseenter="
+                  showTagTooltip(
+                    $event,
+                    tag.id
+                  )
+                "
+                @mouseleave="
+                  hideTagTooltip
+                "
+              ></div>
+            </div>
+          </div>
 
-              <div class="chip-line">
+          <div
+            v-if="
+              isBillsSelected
+            "
+            class="filter-row paydate-row"
+          >
+            <span class="filter-label">
+              Pay date
+            </span>
+
+            <div class="paydate-content">
+              <div class="quarter-capsule">
+                <span
+                  class="arrow-nav"
+                  @click="
+                    selectedQuarterOffset--
+                  "
+                >
+                  ‹
+                </span>
+
+                <span class="quarter-title">
+                  {{ activeQuarterKey }}
+                </span>
+
+                <span
+                  class="arrow-nav"
+                  @click="
+                    selectedQuarterOffset++
+                  "
+                >
+                  ›
+                </span>
+              </div>
+
+              <div class="chip-scroll">
                 <button
+                  v-for="
+                    date
+                    in payDatesInActiveQuarter
+                  "
+                  :key="date"
                   type="button"
                   class="chip"
                   :class="{
                     active:
-                      selectedTags
-                        .length === 0
+                      selectedDTADate ===
+                      date
                   }"
                   @click="
-                    selectedTags = []
+                    selectedDTADate =
+                      date
                   "
                 >
-                  None
+                  {{
+                    formatDate(
+                      date,
+                      "text"
+                    )
+                  }}
                 </button>
-
-                <div
-                  v-for="
-                    tag
-                    in tagsStore.tags.value
-                  "
-                  :key="tag.id"
-                  class="tag-dot"
-                  :class="{
-                    active:
-                      selectedTags.includes(
-                        tag.id
-                      )
-                  }"
-                  :style="{
-                    backgroundColor:
-                      tag.color
-                  }"
-                  @click="
-                    toggleFilterTag(
-                      tag.id
-                    )
-                  "
-                  @mouseenter="
-                    showTagTooltip(
-                      $event,
-                      tag.id
-                    )
-                  "
-                  @mouseleave="
-                    hideTagTooltip
-                  "
-                ></div>
               </div>
-            </div>
-
-            <div
-              v-if="
-                isBillsSelected
-              "
-              class="filter-row paydate-row"
-            >
-              <span class="filter-label">
-                Pay date
-              </span>
-
-              <div class="paydate-content">
-                <div class="quarter-capsule">
-                  <span
-                    class="arrow-nav"
-                    @click="
-                      selectedQuarterOffset--
-                    "
-                  >
-                    ‹
-                  </span>
-
-                  <span class="quarter-title">
-                    {{ activeQuarterKey }}
-                  </span>
-
-                  <span
-                    class="arrow-nav"
-                    @click="
-                      selectedQuarterOffset++
-                    "
-                  >
-                    ›
-                  </span>
-                </div>
-
-                <div class="chip-scroll">
-                  <button
-                    v-for="
-                      date
-                      in payDatesInActiveQuarter
-                    "
-                    :key="date"
-                    type="button"
-                    class="chip"
-                    :class="{
-                      active:
-                        selectedDTADate ===
-                        date
-                    }"
-                    @click="
-                      selectedDTADate =
-                        date
-                    "
-                  >
-                    {{
-                      formatDate(
-                        date,
-                        "text"
-                      )
-                    }}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div class="filter-row with-label">
-              <span class="filter-label">
-                Search
-              </span>
-
-              <input
-                v-model="searchText"
-                type="text"
-                placeholder="Search info..."
-              />
             </div>
           </div>
-        </section>
+
+          <div class="filter-row with-label">
+            <span class="filter-label">
+              Search
+            </span>
+
+            <input
+              v-model="searchText"
+              type="text"
+              placeholder="Search info..."
+            />
+          </div>
+        </FiltersPanel>
 
         <div class="archive-counter-wrapper">
           <div class="archive-separator"></div>
@@ -1091,51 +1060,8 @@ onBeforeUnmount(() => {
 }
 
 /* =========================================================
-   FILTER HEADER
-========================================================= */
-
-.filters-header {
-  padding:
-    0.5rem;
-
-  display:
-    flex;
-
-  align-items:
-    center;
-
-  gap:
-    0.5rem;
-}
-
-.filters-title {
-  font-size:
-    var(--font-size-sm);
-
-  font-weight:
-    600;
-
-  color:
-    var(--text-soft);
-}
-
-/* =========================================================
    FILTERS
 ========================================================= */
-
-.filters-body {
-  padding:
-    6px 12px 8px;
-
-  display:
-    flex;
-
-  flex-direction:
-    column;
-
-  gap:
-    10px;
-}
 
 .filter-row.with-label {
   display:

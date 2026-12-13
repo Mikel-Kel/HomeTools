@@ -14,6 +14,7 @@ import CategorySheet from "@/components/followup/CategorySheet.vue";
 import FollowUpDetails from "@/components/followup/FollowUpDetails.vue";
 import ChipSelector from "@/components/ChipSelector.vue";
 import PillButton from "@/components/ui/PillButton.vue";
+import FiltersPanel from "@/components/ui/FiltersPanel.vue";
 import StatusPill from "@/components/ui/StatusPill.vue";
 import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 import BudgetMemoSheet from "@/components/budget/BudgetMemoSheet.vue";
@@ -1806,151 +1807,122 @@ watch(
     >
       <!-- Filters -->
 
-      <section class="filters">
-        <header
-          class="filters-header clickable"
-          @click="
-            filtersOpen =
-              !filtersOpen
-          "
-        >
-          <span class="arrow">
-            {{
-              filtersOpen
-                ? "▼"
-                : "►"
-            }}
-          </span>
+      <FiltersPanel
+        v-model:open="filtersOpen"
+        @reset="resetFilters"
+      >
+        <div class="primary-group">
+          <SegmentedControl
+            v-model="year"
+            :options="yearOptions"
+            :class="{ inactive: toBeReimbursedOnly }"
+          />
 
-          <h2>Filters</h2>
+          <SegmentedControl
+            v-model="analysisScope"
+            :options="scopeOptions"
+            :class="{ inactive: toBeReimbursedOnly }"
+          />
+
+          <SegmentedControl
+            v-model="natureFilter"
+            :options="natureOptions"
+            :class="{ inactive: toBeReimbursedOnly }"
+          />
 
           <PillButton
-            v-if="filtersOpen"
-            @click.stop="
-              resetFilters
+            class="offbudget-toggle"
+            :class="{ inactive: toBeReimbursedOnly }"
+            :active="includeOffBudget"
+            :title="
+              includeOffBudget
+                ? 'Off-budget included'
+                : 'Off-budget excluded'
+            "
+            @click="
+              includeOffBudget =
+                !includeOffBudget
             "
           >
-            Reset
+            Off-Budget
           </PillButton>
-        </header>
+        </div>
+
+        <div class="text-filter-row">
+          <input
+            v-model="labelFilter"
+            class="text-filter"
+            type="search"
+            placeholder="Search label…"
+            autocomplete="off"
+          />
+
+          <PillButton
+            :active="toBeReimbursedOnly"
+            :title="
+              toBeReimbursedOnly
+                ? 'Allocations to be reimbursed, all years'
+                : 'Show the allocations to be reimbursed, all years'
+            "
+            @click="
+              toBeReimbursedOnly =
+                !toBeReimbursedOnly
+            "
+          >
+            To be reimbursed
+          </PillButton>
+        </div>
 
         <div
-          v-if="filtersOpen"
-          class="filters-body"
+          class="category-block"
+          :class="{ inactive: toBeReimbursedOnly }"
         >
-          <div class="primary-group">
-            <SegmentedControl
-              v-model="year"
-              :options="yearOptions"
-              :class="{ inactive: toBeReimbursedOnly }"
-            />
+          <ChipSelector
+            label="Category"
+            :items="
+              categoryChipItems
+            "
+            :model-value="
+              selectedCategory
+            "
+            :align-with-content="
+              false
+            "
+            @update:model-value="
+              onCategorySelect
+            "
+          />
 
-            <SegmentedControl
-              v-model="analysisScope"
-              :options="scopeOptions"
-              :class="{ inactive: toBeReimbursedOnly }"
-            />
+          <ChipSelector
+            v-if="activeCategory"
+            label=""
+            :items="
+              subCategoryChipItems
+            "
+            :model-value="
+              selectedSubCategory ??
+              '*'
+            "
+            :align-with-content="
+              false
+            "
+            @update:model-value="
+              onSubCategorySelect
+            "
+          />
 
-            <SegmentedControl
-              v-model="natureFilter"
-              :options="natureOptions"
-              :class="{ inactive: toBeReimbursedOnly }"
-            />
-
-            <PillButton
-              class="offbudget-toggle"
-              :class="{ inactive: toBeReimbursedOnly }"
-              :active="includeOffBudget"
-              :title="
-                includeOffBudget
-                  ? 'Off-budget included'
-                  : 'Off-budget excluded'
-              "
-              @click="
-                includeOffBudget =
-                  !includeOffBudget
-              "
-            >
-              Off-Budget
-            </PillButton>
-          </div>
-
-          <div class="text-filter-row">
-            <input
-              v-model="labelFilter"
-              class="text-filter"
-              type="search"
-              placeholder="Search label…"
-              autocomplete="off"
-            />
-
-            <PillButton
-              :active="toBeReimbursedOnly"
-              :title="
-                toBeReimbursedOnly
-                  ? 'Allocations to be reimbursed, all years'
-                  : 'Show the allocations to be reimbursed, all years'
-              "
-              @click="
-                toBeReimbursedOnly =
-                  !toBeReimbursedOnly
-              "
-            >
-              To be reimbursed
-            </PillButton>
-          </div>
-
-          <div
-            class="category-block"
-            :class="{ inactive: toBeReimbursedOnly }"
-          >
-            <ChipSelector
-              label="Category"
-              :items="
-                categoryChipItems
-              "
-              :model-value="
-                selectedCategory
-              "
-              :align-with-content="
-                false
-              "
-              @update:model-value="
-                onCategorySelect
-              "
-            />
-
-            <ChipSelector
-              v-if="activeCategory"
-              label=""
-              :items="
-                subCategoryChipItems
-              "
-              :model-value="
-                selectedSubCategory ??
-                '*'
-              "
-              :align-with-content="
-                false
-              "
-              @update:model-value="
-                onSubCategorySelect
-              "
-            />
-
-            <ChipSelector
-              v-model="tagFilter"
-              label="Tag"
-              :items="tagChipItems"
-              :multiple="true"
-              :show-all="true"
-              :align-with-content="
-                false
-              "
-            />
-          </div>
+          <ChipSelector
+            v-model="tagFilter"
+            label="Tag"
+            :items="tagChipItems"
+            :multiple="true"
+            :show-all="true"
+            :align-with-content="
+              false
+            "
+          />
         </div>
-      </section>
+      </FiltersPanel>
 
       <!-- Header -->
 
@@ -2243,47 +2215,6 @@ watch(
    2. FILTERS
 ========================================================= */
 
-.filters {
-  font-size:
-    var(--font-size-sm);
-
-  background:
-    var(--bg);
-}
-
-.filters-header {
-  padding:
-    0.5rem;
-
-  display:
-    flex;
-
-  align-items:
-    center;
-
-  gap:
-    0.5rem;
-}
-
-.filters-header h2 {
-  margin:
-    0;
-
-  font-size:
-    var(--font-size-sm);
-
-  font-weight:
-    600;
-
-  color:
-    var(--text-soft);
-}
-
-.filters-body {
-  padding:
-    0 8px 10px;
-}
-
 .filter-row.with-label {
   display:
     flex;
@@ -2352,9 +2283,6 @@ watch(
 
   flex-wrap:
     wrap;
-
-  padding:
-    8px 0;
 }
 
 .offbudget-toggle {
@@ -2374,9 +2302,6 @@ watch(
 
   flex-wrap:
     wrap;
-
-  padding:
-    4px 0 8px;
 }
 
 .text-filter {

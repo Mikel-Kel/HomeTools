@@ -67,6 +67,7 @@ const emit =
 <style scoped>
 .filters-panel {
   font-size: var(--font-size-sm);
+  background: var(--bg);
 }
 
 .filters-header {
@@ -74,7 +75,7 @@ const emit =
   align-items: center;
   gap: 0.5rem;
 
-  padding: 0.25rem 0;
+  padding: 0.5rem;
 
   cursor: pointer;
 }
@@ -101,6 +102,6 @@ const emit =
   flex-direction: column;
   gap: 0.6rem;
 
-  padding: 0.5rem 0 0.25rem;
+  padding: 0.5rem 0.5rem 0.75rem;
 }
 </style>

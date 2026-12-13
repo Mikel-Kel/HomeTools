@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ChipSelector from "@/components/ChipSelector.vue";
 import DateChip from "@/components/DateChip.vue";
-import PillButton from "@/components/ui/PillButton.vue";
+import FiltersPanel from "@/components/ui/FiltersPanel.vue";
 
 import type { TransactionFilterState } from "@/composables/portfolio/useTransactionFilters";
 
@@ -9,10 +9,10 @@ import type { TransactionFilterState } from "@/composables/portfolio/useTransact
    Panneau des filtres du journal du portefeuille
 
    Même présentation que les filtres des mouvements
-   (MovementFilters) : en-tête cliquable (ouvre ou ferme le
-   panneau), Reset quand il est ouvert ; corps : Custodian,
-   Security, Type, Currency (s'il y en a plusieurs), Period,
-   dates et montant. État : useTransactionFilters.
+   (MovementFilters) : panneau standard FiltersPanel (en-tête
+   « Filters » repliable, Reset à sa droite) ; corps : Custodian,
+   Security, Type, Currency (s'il y en a plusieurs), Period et dates
+   (From et To à droite des années), montant. État : useTransactionFilters.
 ========================= */
 
 const props =
@@ -41,150 +41,97 @@ const {
 </script>
 
 <template>
-  <section class="filters">
-    <header
-      class="filters-header"
-      @click="filtersOpen = !filtersOpen"
+  <FiltersPanel
+    v-model:open="filtersOpen"
+    @reset="resetFilters"
+  >
+    <ChipSelector
+      v-model="partyModel"
+      label="Custodian"
+      :items="partyItems"
+      :multiple="true"
+      :show-all="true"
+      :align-with-content="true"
+    />
+
+    <ChipSelector
+      v-if="securityItems.length > 0"
+      v-model="securityModel"
+      label="Security"
+      :items="securityItems"
+      :multiple="true"
+      :show-all="true"
+      :align-with-content="true"
+    />
+
+    <ChipSelector
+      v-model="typeModel"
+      label="Type"
+      :items="typeItems"
+      :multiple="true"
+      :show-all="true"
+      :align-with-content="true"
+    />
+
+    <ChipSelector
+      v-if="currencyItems.length > 1"
+      v-model="currencyModel"
+      label="Currency"
+      :items="currencyItems"
+      :multiple="true"
+      :show-all="true"
+      :align-with-content="true"
+    />
+
+    <ChipSelector
+      v-model="yearFilter"
+      label="Period"
+      :items="yearItems"
+      :show-all="true"
+      :align-with-content="true"
     >
-      <span class="arrow">
-        {{ filtersOpen ? "▼" : "►" }}
+      <template #after>
+        <DateChip
+          v-model="dateFrom"
+          placeholder="From"
+        />
+
+        <DateChip
+          v-model="dateTo"
+          placeholder="To"
+        />
+      </template>
+    </ChipSelector>
+
+    <div class="filter-row">
+      <span class="label">
+        Amount
       </span>
 
-      <h2>Filters</h2>
+      <div class="filter-content">
+        <div class="inline-fields">
+          <input
+            v-model.number="minAmount"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="Min"
+          />
 
-      <PillButton
-        v-if="filtersOpen"
-        @click.stop="resetFilters"
-      >
-        Reset
-      </PillButton>
-    </header>
-
-    <div
-      v-if="filtersOpen"
-      class="filters-body"
-    >
-      <ChipSelector
-        v-model="partyModel"
-        label="Custodian"
-        :items="partyItems"
-        :multiple="true"
-        :show-all="true"
-        :align-with-content="true"
-      />
-
-      <ChipSelector
-        v-if="securityItems.length > 0"
-        v-model="securityModel"
-        label="Security"
-        :items="securityItems"
-        :multiple="true"
-        :show-all="true"
-        :align-with-content="true"
-      />
-
-      <ChipSelector
-        v-model="typeModel"
-        label="Type"
-        :items="typeItems"
-        :multiple="true"
-        :show-all="true"
-        :align-with-content="true"
-      />
-
-      <ChipSelector
-        v-if="currencyItems.length > 1"
-        v-model="currencyModel"
-        label="Currency"
-        :items="currencyItems"
-        :multiple="true"
-        :show-all="true"
-        :align-with-content="true"
-      />
-
-      <ChipSelector
-        v-model="yearFilter"
-        label="Period"
-        :items="yearItems"
-        :show-all="true"
-        :align-with-content="true"
-      />
-
-      <div class="filter-row">
-        <span class="label"></span>
-
-        <div class="filter-content">
-          <div class="inline-fields">
-            <DateChip
-              v-model="dateFrom"
-              placeholder="From"
-            />
-
-            <DateChip
-              v-model="dateTo"
-              placeholder="To"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div class="filter-row">
-        <span class="label">
-          Amount
-        </span>
-
-        <div class="filter-content">
-          <div class="inline-fields">
-            <input
-              v-model.number="minAmount"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="Min"
-            />
-
-            <input
-              v-model.number="maxAmount"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="Max"
-            />
-          </div>
+          <input
+            v-model.number="maxAmount"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="Max"
+          />
         </div>
       </div>
     </div>
-  </section>
+  </FiltersPanel>
 </template>
 
 <style scoped>
-.filters {
-  font-size: var(--font-size-sm);
-  background: var(--bg);
-}
-
-.filters-header {
-  padding: 0.5rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  cursor: pointer;
-}
-
-.filters-header h2 {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--text-soft);
-}
-
-.filters-body {
-  padding: 0.5rem 0.5rem 0.75rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
 .filter-row {
   display: grid;
   grid-template-columns: 110px minmax(0, 1fr);
