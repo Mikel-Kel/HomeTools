@@ -1,13 +1,6 @@
 <script setup lang="ts">
-import {
-  computed,
-  ref,
-} from "vue";
+import { computed } from "vue";
 import { useRouter } from "vue-router";
-
-import OffBudgetChart, {
-  type OffBudgetTarget,
-} from "@/components/home/OffBudgetChart.vue";
 
 import { useRemoteJson } from "@/composables/useRemoteJson";
 
@@ -57,10 +50,8 @@ import { formatDate } from "@/utils/dateFormat";
    ouvre la page Reconciliation sur l'ensemble. Enfin « Off
    budget » : dépenses hors budget de l'année (calculées par le
    Mac), nombre et total de l'année précédente, détail par
-   catégorie dans l'info-bulle ; ouvre l'anneau des
-   sous-catégories (OffBudgetChart.vue), d'où une part ouvre
-   Follow-up filtré sur le tag « Off budget » pour l'année et
-   sur la sous-catégorie, le total sur toutes les catégories.
+   catégorie dans l'info-bulle ; ouvre la page Off budget
+   (anneau des catégories et sous-catégories, allocations).
 
    Montant estimé (facture pas encore classée, prochaine
    facture) ou solde sans relevé (report ou aucun) : en
@@ -273,27 +264,13 @@ const offBudgetTitle =
       ...(value.incomeCount
         ? [`Off-budget income (not deducted): ${formatAmount(value.incomeChf)}`]
         : []),
-      `Expenses of the whole year ${value.year}. Click for the chart.`,
+      `Expenses of the whole year ${value.year}. Click to open Off budget.`,
     ].join("\n");
   });
 
-const offBudgetChartOpen =
-  ref(false);
-
-async function openOffBudget(
-  target: OffBudgetTarget | null
-) {
+async function openOffBudget() {
   await router.push({
-    name: "followup",
-    query: {
-      filter: "offBudget",
-      ...(target
-        ? {
-            category: String(target.categoryId),
-            subCategory: String(target.subCategoryId),
-          }
-        : {}),
-    },
+    name: "offBudget",
   });
 }
 
@@ -566,7 +543,7 @@ const cardsTitle =
       v-if="offBudget"
       class="indicator-row indicator-grid indicator-link"
       :title="offBudgetTitle"
-      @click="offBudgetChartOpen = true"
+      @click="openOffBudget"
     >
       <span class="indicator-label">
         Off budget
@@ -581,13 +558,6 @@ const cardsTitle =
       </span>
     </div>
   </div>
-
-  <OffBudgetChart
-    v-if="offBudget"
-    v-model:open="offBudgetChartOpen"
-    :off-budget="offBudget"
-    @select="openOffBudget"
-  />
 </template>
 
 <style scoped>

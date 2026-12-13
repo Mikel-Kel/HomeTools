@@ -23,6 +23,7 @@ import DocumentsArchiveView from "../views/DocumentsArchiveView.vue";
 import HousekeepingView from "../views/HousekeepingView.vue";
 import BudgetView from "../views/BudgetView.vue";
 import ReconciliationView from "../views/ReconciliationView.vue";
+import OffBudgetView from "../views/OffBudgetView.vue";
 import IndicatorsView from "../views/IndicatorsView.vue";
 import IndicatorHistoryView from "../views/IndicatorHistoryView.vue";
 import MasterDataView from "../views/MasterDataView.vue";
@@ -150,6 +151,16 @@ const router = createRouter({
       meta: {
         level: 2,
         title: "Reconciliation",
+        requiresDrive: true,
+      },
+    },
+    {
+      path: "/off-budget",
+      name: "offBudget",
+      component: OffBudgetView,
+      meta: {
+        level: 2,
+        title: "Off budget",
         requiresDrive: true,
       },
     },

@@ -27,10 +27,7 @@ import { useRemoteJson } from "@/composables/useRemoteJson";
 import { useAppBootstrap } from "@/composables/useAppBootstrap";
 import { useCategories } from "@/composables/useCategories";
 import { useAllocationTags } from "@/composables/allocations/useAllocationTags";
-import {
-  OFF_BUDGET_TAG_ID,
-  TO_BE_REIMBURSED_TAG_ID,
-} from "@/contracts/allocationTags";
+import { TO_BE_REIMBURSED_TAG_ID } from "@/contracts/allocationTags";
 import { useAppParameters } from "@/composables/useAppParameters";
 
 import {
@@ -223,10 +220,6 @@ const labelFilter =
   transversale ; année, période, nature, off-budget,
   catégories et tags n'y jouent plus (réglages grisés).
   Ouverte aussi par l'accueil (?filter=toBeReimbursed).
-  ?filter=offBudget (accueil) : dépenses de l'année courante
-  entière au tag réservé « Off budget », toutes catégories, ou
-  la sous-catégorie de &category=…&subCategory=… (anneau de
-  l'accueil).
 */
 const toBeReimbursedOnly =
   usePersistentRef("followUp.toBeReimbursed", false);
@@ -268,29 +261,6 @@ watch(
     if (filter === "toBeReimbursed") {
       toBeReimbursedOnly.value =
         true;
-
-    } else if (filter === "offBudget") {
-      toBeReimbursedOnly.value = false;
-      year.value = new Date().getFullYear();
-      analysisScope.value = "FULL";
-      natureFilter.value = "E";
-      includeOffBudget.value = true;
-      labelFilter.value = "";
-      tagFilter.value = [OFF_BUDGET_TAG_ID];
-
-      const category =
-        route.query.category;
-
-      const subCategory =
-        route.query.subCategory;
-
-      selectedCategory.value =
-        typeof category === "string" && category ? category : "*";
-
-      selectedSubCategory.value =
-        selectedCategory.value !== "*" && typeof subCategory === "string" && subCategory
-          ? subCategory
-          : null;
 
     } else {
       return;

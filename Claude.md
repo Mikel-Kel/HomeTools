@@ -220,11 +220,16 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   et la nuit. Clic : Reconciliation avec `?set=`.
   Puis ligne « Off budget » (contrat 1.4, `offBudget`) : dépenses au tag réservé 1 de l'année courante entière
   (mois de référence), nombre et total de l'année précédente entière (choix de Michel), détail par catégorie et
-  sous-catégorie dans l'info-bulle. Clic : fenêtre `OffBudgetChart.vue`, anneau des sous-catégories (plus grosse
-  à midi, sens horaire, montants au franc, total au centre ; cinq couleurs de séries puis « Other » au-delà de six,
-  légende complète), choix de Michel. Part ou ligne de légende : Follow-up avec
-  `?filter=offBudget&category=…&subCategory=…` (année courante, FULL, dépenses, tag 1) ; total ou « Other » :
-  `?filter=offBudget` seul (toutes catégories).
+  sous-catégorie dans l'info-bulle. Clic : page Off budget (ci-dessous).
+- Page Off budget (`OffBudgetView.vue`, route `/off-budget`, niveau 2, ouverte par l'accueil seulement, rattachée à
+  Follow-up par `related`) : section `offBudget` de `homeIndicators.json`, aucun calcul. Anneau
+  `OffBudgetDonut.vue` (`src/components/followup/`) en deux niveaux (choix de Michel) : catégories, puis, au clic
+  sur l'une, ses sous-catégories à la place ; plus grosse part à midi, sens horaire, montants au franc, total au
+  centre, cinq couleurs de séries puis « Other » au-delà de six, légende complète et cliquable. Sous-catégorie
+  choisie : liste de ses allocations de l'année au tag 1, sans détail par mois (`FollowUpDetails` avec `flat`),
+  regroupée par thème du libellé (« Scotland - … », « Knaus : … »), puis par premier mot du détail dans les groupes
+  d'au moins 10 lignes (`src/components/followup/labelGroups.ts`, aide à la lecture propre à la PWA).
+  Fil d'Ariane (année › catégorie › sous-catégorie) et flèche retour remontent d'un niveau ; niveau gardé en session.
 - Vue « To be reimbursed » de Follow-up (pastille à côté de la recherche, état `followUp.toBeReimbursed`) : recherche
   transversale sur le tag `TO_BE_REIMBURSED_TAG_ID` (`src/contracts/allocationTags.ts`), toutes catégories, sans
   limite de mois, off-budget compris, sur toutes les années du suivi (`extraYears` de `FollowUpDetails`, années

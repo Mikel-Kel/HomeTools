@@ -69,6 +69,8 @@ import {
 } from "@/utils/amountFormat";
 import { confirmDialog } from "@/services/dialog/appDialog";
 
+import { groupByLabel } from "@/components/followup/labelGroups";
+
 /* =========================================================
    TYPES
 ========================================================= */
@@ -80,6 +82,9 @@ import { confirmDialog } from "@/services/dialog/appDialog";
     avec une seule section sans en-tête.
   - Recherche transversale : un groupe par sous-catégorie,
     avec une section par mois, chacune repliable.
+  - Liste à plat (flat) : un groupe par thème du libellé,
+    avec une section par détail dans les gros groupes
+    (labelGroups.ts), sans section par mois.
 */
 interface DetailSection {
   key: string;
@@ -127,6 +132,12 @@ const props =
       par mois.
     */
     groupBySubCategory?: boolean;
+
+    /*
+      Liste de la sous-catégorie sans détail par mois (page
+      Off budget), regroupée par thème du libellé.
+    */
+    flat?: boolean;
 
     /*
       Autres années dont les allocations s’ajoutent à
@@ -1211,12 +1222,96 @@ const subCategoryGroups =
         )
   );
 
+/*
+  Liste à plat : regroupée par thème du libellé, puis par
+  détail dans les gros groupes (labelGroups.ts) ; sans
+  thème commun, un seul groupe de toutes les lignes.
+*/
+const flatGroups =
+  computed<DetailGroup[]>(
+    () => {
+      const list =
+        filteredItems.value;
+
+      if (!list.length) {
+        return [];
+      }
+
+      const groups =
+        groupByLabel(
+          list,
+          item => item.description,
+          item => item.amount
+        );
+
+      const single =
+        groups.length === 1 &&
+        groups[0].sections.length === 1;
+
+      return groups.map(
+        group => {
+          const key =
+            `g:${group.key}`;
+
+          const collapsible =
+            group.sections.length > 1;
+
+          return {
+            key,
+
+            label:
+              single
+                ? "All allocations"
+                : group.label,
+
+            total:
+              groupTotal(group.items),
+
+            items:
+              group.items,
+
+            sections:
+              group.sections.map(
+                section => ({
+                  key:
+                    `${key}|${section.key}`,
+
+                  label:
+                    section.label,
+
+                  total:
+                    groupTotal(section.items),
+
+                  items:
+                    section.items,
+
+                  collapsible,
+                })
+              ),
+          };
+        }
+      );
+    }
+  );
+
 const detailGroups =
   computed<DetailGroup[]>(
     () =>
       props.groupBySubCategory
         ? subCategoryGroups.value
-        : monthGroups.value
+        : props.flat
+          ? flatGroups.value
+          : monthGroups.value
+  );
+
+/*
+  En-tête de groupe sans colonne de budget : recherche
+  transversale et liste à plat.
+*/
+const labelledGroups =
+  computed(() =>
+    props.groupBySubCategory === true ||
+    props.flat === true
   );
 
 /* =========================================================
@@ -1491,7 +1586,7 @@ onBeforeUnmount(
           class="grid month-header"
           :class="{
             primary:
-              props.groupBySubCategory
+              labelledGroups
           }"
           @click="
             toggleGroup(
@@ -1506,7 +1601,7 @@ onBeforeUnmount(
             "
             :class="{
               wide:
-                props.groupBySubCategory
+                labelledGroups
             }"
           >
             <span>
@@ -1523,7 +1618,7 @@ onBeforeUnmount(
 
             <span
               v-if="
-                props.groupBySubCategory
+                labelledGroups
               "
               class="group-count"
             >
@@ -1533,7 +1628,7 @@ onBeforeUnmount(
 
           <div
             v-if="
-              !props.groupBySubCategory
+              !labelledGroups
             "
           ></div>
 
@@ -1558,7 +1653,7 @@ onBeforeUnmount(
 
           <div
             v-if="
-              !props.groupBySubCategory
+              !labelledGroups
             "
             class="
               col-budget
