@@ -224,7 +224,9 @@ const labelFilter =
   catégories et tags n'y jouent plus (réglages grisés).
   Ouverte aussi par l'accueil (?filter=toBeReimbursed).
   ?filter=offBudget (accueil) : dépenses de l'année courante
-  entière au tag réservé « Off budget », toutes catégories.
+  entière au tag réservé « Off budget », toutes catégories, ou
+  la sous-catégorie de &category=…&subCategory=… (anneau de
+  l'accueil).
 */
 const toBeReimbursedOnly =
   usePersistentRef("followUp.toBeReimbursed", false);
@@ -274,9 +276,21 @@ watch(
       natureFilter.value = "E";
       includeOffBudget.value = true;
       labelFilter.value = "";
-      selectedCategory.value = "*";
-      selectedSubCategory.value = null;
       tagFilter.value = [OFF_BUDGET_TAG_ID];
+
+      const category =
+        route.query.category;
+
+      const subCategory =
+        route.query.subCategory;
+
+      selectedCategory.value =
+        typeof category === "string" && category ? category : "*";
+
+      selectedSubCategory.value =
+        selectedCategory.value !== "*" && typeof subCategory === "string" && subCategory
+          ? subCategory
+          : null;
 
     } else {
       return;

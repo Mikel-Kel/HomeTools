@@ -161,6 +161,7 @@ const RECONCILIATION_SECTIONS: ReadonlyArray<[string, ReconciliationSet]> = [
 ];
 
 export interface OffBudgetLine {
+  id: number;
   label: string;
   count: number;
   totalChf: number;
@@ -193,9 +194,11 @@ export interface HomeIndicators {
 }
 
 function readOffBudgetLine(
-  item: JsonObject
+  item: JsonObject,
+  idField: "categoryId" | "subCategoryId"
 ): OffBudgetLine {
   return {
+    id: asNumber(item[idField]),
     label: asString(item.label),
     count: asNumber(item.count),
     totalChf: asNumber(item.totalChf),
@@ -225,9 +228,11 @@ function readOffBudget(
     incomeChf: asNumber(income?.totalChf),
     categories:
       objects(section.categories).map(category => ({
-        ...readOffBudgetLine(category),
+        ...readOffBudgetLine(category, "categoryId"),
         subCategories:
-          objects(category.subCategories).map(readOffBudgetLine),
+          objects(category.subCategories).map(sub =>
+            readOffBudgetLine(sub, "subCategoryId")
+          ),
       })),
   };
 }

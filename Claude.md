@@ -220,8 +220,11 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   et la nuit. Clic : Reconciliation avec `?set=`.
   Puis ligne « Off budget » (contrat 1.4, `offBudget`) : dépenses au tag réservé 1 de l'année courante entière
   (mois de référence), nombre et total de l'année précédente entière (choix de Michel), détail par catégorie et
-  sous-catégorie dans l'info-bulle. Clic : Follow-up avec `?filter=offBudget` (année courante, FULL, dépenses,
-  tag 1, toutes catégories).
+  sous-catégorie dans l'info-bulle. Clic : fenêtre `OffBudgetChart.vue`, anneau des sous-catégories (plus grosse
+  à midi, sens horaire, montants au franc, total au centre ; cinq couleurs de séries puis « Other » au-delà de six,
+  légende complète), choix de Michel. Part ou ligne de légende : Follow-up avec
+  `?filter=offBudget&category=…&subCategory=…` (année courante, FULL, dépenses, tag 1) ; total ou « Other » :
+  `?filter=offBudget` seul (toutes catégories).
 - Vue « To be reimbursed » de Follow-up (pastille à côté de la recherche, état `followUp.toBeReimbursed`) : recherche
   transversale sur le tag `TO_BE_REIMBURSED_TAG_ID` (`src/contracts/allocationTags.ts`), toutes catégories, sans
   limite de mois, off-budget compris, sur toutes les années du suivi (`extraYears` de `FollowUpDetails`, années
