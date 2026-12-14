@@ -73,6 +73,8 @@ après chaque navigation, au retour au premier plan et toutes les 30 min (au plu
   d'icônes `AppNavRail.vue` (toutes les pages sauf l'accueil, montée dans `App.vue`). Une nouvelle page s'y ajoute.
   Page réservée à une capacité : champ `capability` de l'entrée (lue par `navigationItems()`) et `meta.capability`
   de la route (garde du routeur, retour à l'accueil sans la capacité).
+  Flèche retour de l'en-tête (`NavigationButtons`) sur toutes les pages sauf l'accueil (choix de Michel) : niveau 1,
+  retour à l'accueil (par l'historique si l'on en vient) ; niveau 2, page précédente ; prop `back` d'une vue prioritaire.
   Appareils cibles : Mac et iPad (pas d'iPhone).
 - Composants d'interface communs dans `src/components/ui/` : `PillButton`, `SegmentedControl`, `StatusPill`, `ScrollRow`
   (rangée défilante « ‹ › », aussi utilisée par `ChipSelector`), `FiltersPanel` (présentation standard des filtres

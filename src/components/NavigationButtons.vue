@@ -17,6 +17,12 @@ const props = defineProps<{
   back?: () => void;
 }>();
 
+/*
+  Flèche retour sur toutes les pages sauf l'accueil :
+  - niveau 2 (page ouverte depuis une autre) : page précédente ;
+  - niveau 1 (pages du menu) : retour à l'accueil (Summary),
+    par l'historique si l'on en vient, sinon en l'ouvrant.
+*/
 function goBack() {
   if (props.disabled) return;
 
@@ -25,11 +31,23 @@ function goBack() {
     return;
   }
 
-  router.back();
+  if (level >= 2) {
+    router.back();
+    return;
+  }
+
+  const home =
+    router.resolve({ name: "home" }).fullPath;
+
+  if (window.history.state?.back === home) {
+    router.back();
+  } else {
+    router.push({ name: "home" });
+  }
 }
 
 const level = (route.meta.level as number) ?? 0;
-const showBack = computed(() => level >= 2 || !!props.back);
+const showBack = computed(() => level >= 1 || !!props.back);
 </script>
 
 <template>
