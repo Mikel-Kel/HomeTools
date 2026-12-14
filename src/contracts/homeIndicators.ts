@@ -14,7 +14,7 @@ import type { ReconciliationSet } from "@/contracts/reconciliation";
    settings/homeIndicators.json : indicateurs de l'accueil
 
    Contrat complet : ../Backend/docs/home-indicators-contract.md
-   (version 1.4). Écrit par home_indicators.py à la fin de chaque
+   (version 1.5). Écrit par home_indicators.py à la fin de chaque
    export du ledger (après un import, la nuit) ; le Mac calcule
    tout, la PWA affiche seulement.
 
@@ -79,6 +79,8 @@ import type { ReconciliationSet } from "@/contracts/reconciliation";
    catégorie puis sous-catégorie, de la plus grosse à la plus
    petite ; total de l'année précédente entière ; revenus hors
    budget à part. Absente d'un fichier plus ancien : rien.
+   years (1.5) : même détail pour les trois dernières années,
+   l'année courante en premier ; absent : l'année courante seule.
 
    Une version autre que 1 rend le fichier invalide.
 ========================= */
@@ -171,15 +173,22 @@ export interface OffBudgetCategory extends OffBudgetLine {
   subCategories: OffBudgetLine[];
 }
 
-export interface OffBudget {
+/* Détail d'une année entière. */
+export interface OffBudgetYear {
   year: number;
   count: number;
   totalChf: number;
-  previousYear: number;
-  previousTotalChf: number;
   incomeCount: number;
   incomeChf: number;
   categories: OffBudgetCategory[];
+}
+
+export interface OffBudget extends OffBudgetYear {
+  previousYear: number;
+  previousTotalChf: number;
+
+  /* Trois dernières années, l'année courante en premier (1.5). */
+  years: OffBudgetYear[];
 }
 
 export interface HomeIndicators {
@@ -205,16 +214,9 @@ function readOffBudgetLine(
   };
 }
 
-function readOffBudget(
-  value: unknown
-): OffBudget | null {
-  const section =
-    asObject(value);
-
-  if (!section) {
-    return null;
-  }
-
+function readOffBudgetYear(
+  section: JsonObject
+): OffBudgetYear {
   const income =
     asObject(section.income);
 
@@ -222,8 +224,6 @@ function readOffBudget(
     year: asNumber(section.year),
     count: asNumber(section.count),
     totalChf: asNumber(section.totalChf),
-    previousYear: asNumber(section.previousYear),
-    previousTotalChf: asNumber(section.previousTotalChf),
     incomeCount: asNumber(income?.count),
     incomeChf: asNumber(income?.totalChf),
     categories:
@@ -234,6 +234,32 @@ function readOffBudget(
             readOffBudgetLine(sub, "subCategoryId")
           ),
       })),
+  };
+}
+
+function readOffBudget(
+  value: unknown
+): OffBudget | null {
+  const section =
+    asObject(value);
+
+  if (!section) {
+    return null;
+  }
+
+  const current =
+    readOffBudgetYear(section);
+
+  const years =
+    objects(section.years).map(readOffBudgetYear);
+
+  return {
+    ...current,
+    previousYear: asNumber(section.previousYear),
+    previousTotalChf: asNumber(section.previousTotalChf),
+
+    /* Fichier antérieur à 1.5 : l'année courante seule. */
+    years: years.length ? years : [current],
   };
 }
 

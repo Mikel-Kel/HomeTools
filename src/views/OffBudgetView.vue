@@ -7,6 +7,7 @@ import {
 import { useRouter } from "vue-router";
 
 import PageHeader from "@/components/PageHeader.vue";
+import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 import FollowUpDetails from "@/components/followup/FollowUpDetails.vue";
 import OffBudgetDonut from "@/components/followup/OffBudgetDonut.vue";
 
@@ -28,15 +29,16 @@ import { formatInteger } from "@/utils/amountFormat";
    Off budget (route /off-budget, niveau 2)
 
    Ouverte par la ligne « Off budget » de l'accueil, rattachée
-   à Follow-up. Dépenses au tag réservé « Off budget » de
-   l'année courante entière, telles que publiées par le Mac
-   (offBudget de settings/homeIndicators.json) : aucun calcul
+   à Follow-up. Dépenses au tag réservé « Off budget » d'une
+   année entière, au choix parmi les trois dernières (choix de
+   Michel), telles que publiées par le Mac (offBudget.years de
+   settings/homeIndicators.json, contrat 1.5) : aucun calcul
    ici. Anneau des catégories, puis de leurs sous-catégories
    (OffBudgetDonut.vue) ; une sous-catégorie choisie affiche
    la liste de ses allocations de l'année, sans détail par
    mois (FollowUpDetails en liste à plat, choix de Michel).
    La flèche retour et le fil d'Ariane remontent d'un niveau.
-   Niveau affiché gardé en session (usePersistentRef).
+   Année et niveau affichés gardés en session (usePersistentRef).
 ========================= */
 
 const router =
@@ -67,6 +69,39 @@ const offBudget =
     indicators.data.value?.offBudget ?? null
   );
 
+/* Année affichée parmi les trois publiées ; null = l'année courante. */
+const selectedYear =
+  usePersistentRef<number | null>("offBudget.year", null);
+
+const detail =
+  computed(() =>
+    offBudget.value
+      ? offBudget.value.years.find(item => item.year === selectedYear.value) ??
+        offBudget.value.years[0]
+      : null
+  );
+
+const year =
+  computed({
+    get: () =>
+      detail.value?.year ?? 0,
+
+    set: value => {
+      selectedYear.value = value;
+    },
+  });
+
+/* Années de la plus ancienne à la plus récente. */
+const yearOptions =
+  computed(() =>
+    [...(offBudget.value?.years ?? [])]
+      .reverse()
+      .map(item => ({
+        value: item.year,
+        label: String(item.year),
+      }))
+  );
+
 const categoryId =
   usePersistentRef<number | null>("offBudget.categoryId", null);
 
@@ -75,7 +110,7 @@ const subCategoryId =
 
 const category =
   computed(() =>
-    offBudget.value?.categories.find(item => item.id === categoryId.value) ?? null
+    detail.value?.categories.find(item => item.id === categoryId.value) ?? null
   );
 
 const subCategory =
@@ -83,9 +118,12 @@ const subCategory =
     category.value?.subCategories.find(item => item.id === subCategoryId.value) ?? null
   );
 
-/* Catégorie ou sous-catégorie disparue de l'export : niveau au-dessus. */
+/*
+  Catégorie ou sous-catégorie absente de l'année affichée
+  (autre année, export changé) : niveau au-dessus.
+*/
 watch(
-  offBudget,
+  detail,
 
   value => {
     if (!value) {
@@ -157,7 +195,7 @@ function back() {
     </div>
 
     <div
-      v-else-if="!offBudget"
+      v-else-if="!detail"
       class="loading-state"
     >
       No off-budget summary published yet.
@@ -168,6 +206,11 @@ function back() {
       class="off-budget-scroll"
     >
       <div class="off-budget-content">
+        <SegmentedControl
+          v-model="year"
+          :options="yearOptions"
+        />
+
         <nav class="breadcrumb">
           <button
             type="button"
@@ -175,7 +218,7 @@ function back() {
             :class="{ current: !category }"
             @click="showCategories"
           >
-            {{ offBudget.year }}
+            {{ detail.year }}
           </button>
 
           <template v-if="category">
@@ -198,23 +241,19 @@ function back() {
               {{ subCategory.label }}
             </span>
           </template>
-
-          <span class="breadcrumb-hint">
-            {{ offBudget.previousYear }}: {{ formatInteger(offBudget.previousTotalChf) }}
-          </span>
         </nav>
 
         <OffBudgetDonut
           v-model:category-id="categoryId"
           v-model:sub-category-id="subCategoryId"
-          :off-budget="offBudget"
+          :off-budget="detail"
         />
 
         <p
-          v-if="offBudget.incomeCount && !category"
+          v-if="detail.incomeCount && !category"
           class="note"
         >
-          Off-budget income (not deducted): {{ formatInteger(offBudget.incomeChf) }}
+          Off-budget income (not deducted): {{ formatInteger(detail.incomeChf) }}
         </p>
 
         <p
@@ -231,7 +270,7 @@ function back() {
 
       <FollowUpDetails
         v-if="category && subCategory"
-        :year="offBudget.year"
+        :year="detail.year"
         :category-ids="[category.id]"
         :sub-category-id="subCategory.id"
         nature="E"
@@ -298,13 +337,6 @@ function back() {
 
 .crumb-separator {
   color: var(--text-muted);
-}
-
-.breadcrumb-hint {
-  margin-left: auto;
-
-  font-size: var(--font-size-sm);
-  color: var(--text-soft);
 }
 
 .note {

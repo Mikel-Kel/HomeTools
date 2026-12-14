@@ -201,7 +201,7 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   `…_BATCH.json`) dans Rules. `allocRule` des types d'opération n'est plus lu ni envoyé (§ 27).
 
 - Indicateurs de l'accueil (`HomeIndicators.vue`, `src/components/home/`, au-dessus des marchés) : contrat
-  `../Backend/docs/home-indicators-contract.md` en version 1.4, lecteur `src/contracts/homeIndicators.ts`, fichier
+  `../Backend/docs/home-indicators-contract.md` en version 1.5, lecteur `src/contracts/homeIndicators.ts`, fichier
   `settings/homeIndicators.json` (facultatif) écrit par le Mac à chaque export du ledger. Soldes des comptes actifs
   hors cartes et total en CHF ; par carte de crédit (règle `creditCards` d'`AppParameters.json`, lue par le Mac
   seulement), facture due (classée, sinon estimée) et prochaine facture estimée, par devise, et total en CHF.
@@ -228,7 +228,8 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   Indicators (une seule source de règles, rien côté Mac). Clic (capacité `portfolio`) : Indicators avec
   `?family=vehicles`.
 - Page Off budget (`OffBudgetView.vue`, route `/off-budget`, niveau 2, ouverte par l'accueil seulement, rattachée à
-  Follow-up par `related`) : section `offBudget` de `homeIndicators.json`, aucun calcul. Anneau
+  Follow-up par `related`) : section `offBudget` de `homeIndicators.json`, aucun calcul ; année au choix parmi les
+  trois dernières (`offBudget.years`, contrat 1.5, choix de Michel ; données d'avant 2026 incomplètes). Anneau
   `OffBudgetDonut.vue` (`src/components/followup/`) en deux niveaux (choix de Michel) : catégories, puis, au clic
   sur l'une, ses sous-catégories à la place ; plus grosse part à midi, sens horaire, montants au franc, total au
   centre, cinq couleurs de séries puis « Other » au-delà de six, légende complète et cliquable. Sous-catégorie

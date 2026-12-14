@@ -4,7 +4,7 @@ import {
   ref,
 } from "vue";
 
-import type { OffBudget } from "@/contracts/homeIndicators";
+import type { OffBudgetYear } from "@/contracts/homeIndicators";
 
 import { formatInteger } from "@/utils/amountFormat";
 
@@ -26,7 +26,7 @@ import { formatInteger } from "@/utils/amountFormat";
 ========================= */
 
 const props = defineProps<{
-  offBudget: OffBudget;
+  offBudget: OffBudgetYear;
 }>();
 
 const categoryId =
