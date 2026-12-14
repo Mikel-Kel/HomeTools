@@ -5,6 +5,12 @@ import { useRouter } from "vue-router";
 import { useRemoteJson } from "@/composables/useRemoteJson";
 
 import {
+  compareStates,
+  useVehicleDues,
+  type VehicleDue,
+} from "@/composables/useVehicleDues";
+
+import {
   HOME_INDICATORS_FILE,
   HOME_INDICATORS_FOLDER,
   readHomeIndicators,
@@ -20,7 +26,14 @@ import {
   SPENDING_FOLDER,
 } from "@/contracts/spending";
 
-import { formatAmount } from "@/utils/amountFormat";
+import { hasCapability } from "@/services/environment/environmentState";
+
+import type { DueState } from "@/utils/vehicleService";
+
+import {
+  formatAmount,
+  formatInteger,
+} from "@/utils/amountFormat";
 import { formatDate } from "@/utils/dateFormat";
 
 /* =========================
@@ -52,6 +65,14 @@ import { formatDate } from "@/utils/dateFormat";
    Mac), nombre et total de l'année précédente, détail par
    catégorie dans l'info-bulle ; ouvre la page Off budget
    (anneau des catégories et sous-catégories, allocations).
+
+   Section « Vehicles » (points 8 et 9 de l'accueil) : prochain
+   service et prochain contrôle SAN, le véhicule le plus pressé
+   en tête, nombre de véhicules en retard ou bientôt dus, liste
+   dans l'info-bulle. Échéances calculées par la PWA à la date
+   du jour avec les règles de la page Indicators (choix de
+   Michel, useVehicleDues) ; ouvre Indicators sur les véhicules
+   avec la capacité portfolio.
 
    Montant estimé (facture pas encore classée, prochaine
    facture) ou solde sans relevé (report ou aucun) : en
@@ -271,6 +292,159 @@ const offBudgetTitle =
 async function openOffBudget() {
   await router.push({
     name: "offBudget",
+  });
+}
+
+/* =========================
+   Véhicules
+========================= */
+
+const {
+  vehicles,
+} = useVehicleDues();
+
+const indicatorsLink =
+  computed(() =>
+    hasCapability("portfolio")
+  );
+
+function dueClass(
+  state: DueState
+): string {
+  return state === "ok"
+    ? ""
+    : `due-${state}`;
+}
+
+function stateSuffix(
+  state: DueState
+): string {
+  return state === "ok"
+    ? ""
+    : ` — ${state}`;
+}
+
+function stateCounts(
+  states: DueState[]
+): string {
+  const overdue =
+    states.filter(state => state === "overdue").length;
+
+  const soon =
+    states.filter(state => state === "soon").length;
+
+  return [
+    ...(overdue ? [`${overdue} overdue`] : []),
+    ...(soon ? [`${soon} soon`] : []),
+  ]
+    .map(part => ` · ${part}`)
+    .join("");
+}
+
+function dueDate(
+  date: string | null
+): string {
+  return date
+    ? formatDate(date, "short")
+    : "—";
+}
+
+/*
+  Services : le plus pressé d'abord (état, puis échéance du
+  service annuel, puis distance restante).
+*/
+const services =
+  computed(() =>
+    [...vehicles.value].sort((a, b) =>
+      compareStates(a.serviceState, b.serviceState) ||
+      (a.serviceDate.due ?? "9999").localeCompare(b.serviceDate.due ?? "9999") ||
+      (a.remainingKm ?? Infinity) - (b.remainingKm ?? Infinity)
+    )
+  );
+
+/* Montant de la ligne : distance restante, ou date si c'est elle qui presse. */
+function serviceAmount(
+  vehicle: VehicleDue
+): string {
+  return vehicle.remainingKm !== null &&
+    compareStates(vehicle.kmState, vehicle.serviceDate.state) <= 0
+    ? `${formatInteger(vehicle.remainingKm)} km`
+    : dueDate(vehicle.serviceDate.due);
+}
+
+const nextService =
+  computed(() =>
+    services.value[0] ?? null
+  );
+
+const servicesHint =
+  computed(() =>
+    nextService.value
+      ? nextService.value.label +
+        stateCounts(services.value.map(vehicle => vehicle.serviceState))
+      : ""
+  );
+
+const servicesTitle =
+  computed(() =>
+    [
+      ...services.value.map(vehicle =>
+        `${vehicle.label}: ` +
+        (vehicle.remainingKm !== null
+          ? `${formatInteger(vehicle.remainingKm)} km left` +
+            ` (next at ${formatInteger(vehicle.nextServiceKm)} km)`
+          : "no mileage") +
+        `, yearly ${dueDate(vehicle.serviceDate.due)}` +
+        stateSuffix(vehicle.serviceState)
+      ),
+      "Mileage of the last reading." +
+        (indicatorsLink.value ? " Click to open Indicators." : ""),
+    ].join("\n")
+  );
+
+/* SAN : par échéance, la plus proche d'abord (sans échéance en dernier). */
+const sanList =
+  computed(() =>
+    [...vehicles.value].sort((a, b) =>
+      (a.san.due ?? "9999").localeCompare(b.san.due ?? "9999")
+    )
+  );
+
+const nextSan =
+  computed(() =>
+    sanList.value[0] ?? null
+  );
+
+const sanHint =
+  computed(() =>
+    nextSan.value
+      ? nextSan.value.label +
+        stateCounts(sanList.value.map(vehicle => vehicle.san.state))
+      : ""
+  );
+
+const sanTitle =
+  computed(() =>
+    [
+      ...sanList.value.map(vehicle =>
+        `${vehicle.label}: ${dueDate(vehicle.san.due)}` +
+        stateSuffix(vehicle.san.state)
+      ),
+      "Periodic inspection (SAN)." +
+        (indicatorsLink.value ? " Click to open Indicators." : ""),
+    ].join("\n")
+  );
+
+async function openVehicles() {
+  if (!indicatorsLink.value) {
+    return;
+  }
+
+  await router.push({
+    name: "indicators",
+    query: {
+      family: "vehicles",
+    },
   });
 }
 
@@ -558,6 +732,67 @@ const cardsTitle =
       </span>
     </div>
   </div>
+
+  <!-- VEHICLES -->
+
+  <div
+    v-if="vehicles.length"
+    class="indicator-section"
+  >
+    <div class="indicator-header indicator-grid">
+      <span class="col-title-left">
+        Vehicles
+      </span>
+
+      <span>Next</span>
+    </div>
+
+    <div
+      v-if="nextService"
+      class="indicator-row indicator-grid"
+      :class="{ 'indicator-link': indicatorsLink }"
+      :title="servicesTitle"
+      @click="openVehicles"
+    >
+      <span class="indicator-label">
+        Services
+
+        <span class="indicator-hint">
+          {{ servicesHint }}
+        </span>
+      </span>
+
+      <span
+        class="indicator-amount"
+        :class="dueClass(nextService.serviceState)"
+      >
+        {{ serviceAmount(nextService) }}
+      </span>
+    </div>
+
+    <div
+      v-if="nextSan"
+      class="indicator-row indicator-grid"
+      :class="{ 'indicator-link': indicatorsLink }"
+      :title="sanTitle"
+      @click="openVehicles"
+    >
+      <span class="indicator-label">
+        SAN
+
+        <span class="indicator-hint">
+          {{ sanHint }}
+        </span>
+      </span>
+
+      <span
+        class="indicator-amount"
+        :class="dueClass(nextSan.san.state)"
+      >
+        {{ dueDate(nextSan.san.due) }}
+      </span>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -654,6 +889,17 @@ const cardsTitle =
 
 .estimated {
   font-style: italic;
+}
+
+/* Échéance proche ou dépassée : comme la page Indicators. */
+.due-soon {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.due-overdue {
+  color: var(--negative);
+  font-weight: 700;
 }
 
 .indicators-error {

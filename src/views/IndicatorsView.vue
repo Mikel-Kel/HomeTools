@@ -5,7 +5,7 @@ import {
   watch,
 } from "vue";
 
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 import PageHeader from "@/components/PageHeader.vue";
 import PillButton from "@/components/ui/PillButton.vue";
@@ -96,6 +96,30 @@ const router =
 
 const familyId =
   usePersistentRef<number>("indicators.familyId", VEHICLES_FAMILY_ID);
+
+/* Demande de l'accueil (?family=vehicles), appliquée puis adresse nettoyée. */
+const route =
+  useRoute();
+
+watch(
+  () => route.query.family,
+
+  family => {
+    if (family !== "vehicles") {
+      return;
+    }
+
+    familyId.value = VEHICLES_FAMILY_ID;
+
+    void router.replace({
+      query: {},
+    });
+  },
+
+  {
+    immediate: true,
+  }
+);
 
 const indicatorsFile =
   useRemoteJson({

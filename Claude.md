@@ -221,6 +221,12 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   Puis ligne « Off budget » (contrat 1.4, `offBudget`) : dépenses au tag réservé 1 de l'année courante entière
   (mois de référence), nombre et total de l'année précédente entière (choix de Michel), détail par catégorie et
   sous-catégorie dans l'info-bulle. Clic : page Off budget (ci-dessous).
+  Section « Vehicles » (points 8 et 9, choix de Michel) : lignes « Services » et « SAN », véhicule le plus pressé en
+  tête, nombre de véhicules en retard ou bientôt dus, liste dans l'info-bulle, couleurs d'état de la page Indicators.
+  Exception voulue à « aucun calcul » : échéances calculées par la PWA à la date du jour (`useVehicleDues`, lit
+  `indicators/indicators.json` et `values-1.json`) avec les règles de `src/utils/vehicleService.ts`, communes avec
+  Indicators (une seule source de règles, rien côté Mac). Clic (capacité `portfolio`) : Indicators avec
+  `?family=vehicles`.
 - Page Off budget (`OffBudgetView.vue`, route `/off-budget`, niveau 2, ouverte par l'accueil seulement, rattachée à
   Follow-up par `related`) : section `offBudget` de `homeIndicators.json`, aucun calcul. Anneau
   `OffBudgetDonut.vue` (`src/components/followup/`) en deux niveaux (choix de Michel) : catégories, puis, au clic
@@ -350,8 +356,8 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
      « Reconciliation » (liste de revue du 2026-12-10 dans `30 - Finances`), puis lignes de l'accueil — fait
      (section « Follow-up », 18 mois glissants) ;
   7. synthèse des dépenses hors budget — fait (ligne « Off budget » de la section « Follow-up ») ;
-  8. prochains services des véhicules ;
-  9. prochains contrôles des véhicules (SAN) ;
+  8. prochains services des véhicules — fait (ligne « Services » de la section « Vehicles ») ;
+  9. prochains contrôles des véhicules (SAN) — fait (ligne « SAN ») ;
   10. vins à boire, et à boire dans les 12 prochains mois.
 - Solde des cartes de crédit dans le Ledger (à étudier plus tard, demande de Michel du 2026-12-10) : l'ancrer sur le
   modèle des factures de l'indicateur de l'accueil (date de facture, factures archivées, paiements) plutôt que sur le
