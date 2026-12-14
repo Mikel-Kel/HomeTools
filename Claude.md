@@ -229,6 +229,11 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   `indicators/indicators.json` et `values-1.json`) avec les règles de `src/utils/vehicleService.ts`, communes avec
   Indicators (une seule source de règles, rien côté Mac). Clic (capacité `portfolio`) : Indicators avec
   `?family=vehicles`.
+  Section « Wine cellar » (point 10, capacité `wineCellar`) : lignes « To drink » (année « Drink before » en cours ou
+  passée, en rouge s'il y a du retard) et « Next 12 months » (l'année prochaine, dates à l'année), en bouteilles,
+  vins en stock seulement, liste dans l'info-bulle ; simple filtre de la PWA sur `wine/cellar.json`
+  (`useWinesToDrink`), un vin sans année n'y figure jamais. Clic : Wine cellar avec `?view=toDrink` (en stock, sans
+  filtre, tri « Drink before »).
 - Page Off budget (`OffBudgetView.vue`, route `/off-budget`, niveau 2, ouverte par l'accueil seulement, rattachée à
   Follow-up par `related`) : section `offBudget` de `homeIndicators.json`, aucun calcul ; année au choix parmi les
   trois dernières (`offBudget.years`, contrat 1.5, choix de Michel ; données d'avant 2026 incomplètes). Anneau
@@ -274,6 +279,9 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   Gestion depuis la PWA (W7) : image préparée par `prepareWineImage` (`src/services/wineCellar/`, JPEG redessiné dans
   le bon sens, 1600 px et 1 Mo au plus), envoyée en base64 dans `WINE_PHOTO_SAVED` / `WINE_PHOTO_DELETED` (fiche) ou
   dans `photo` de `WINE_SAVED` (création, héritage par `copyFrom`) ; nouvelle image = nouvelle clé.
+  Prix (W8, 2026-12-14) : `priceChf` = valeur de marché (« Market value »), `purchasePriceChf` = prix d'achat TVA
+  comprise, `purchasePriceEstimated` = estimé sans facture (en italique dans la fiche) ; les deux toujours envoyés
+  dans `WINE_SAVED` (clé absente = inchangé côté Mac).
 
 - Saisie des dépenses depuis l'iPhone (app séparée `../iHomeTools`, capacité `mobileExpense`, contrat multi-environnements
   1.8.0, `owner` de l'appareil lu par `readWhoami`, même code que dans iHomeTools) :
@@ -361,7 +369,8 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   7. synthèse des dépenses hors budget — fait (ligne « Off budget » de la section « Follow-up ») ;
   8. prochains services des véhicules — fait (ligne « Services » de la section « Vehicles ») ;
   9. prochains contrôles des véhicules (SAN) — fait (ligne « SAN ») ;
-  10. vins à boire, et à boire dans les 12 prochains mois.
+  10. vins à boire, et à boire dans les 12 prochains mois — fait (section « Wine cellar » ; années de garde des
+      vins en stock estimées et saisies le 2026-12-14).
 - Solde des cartes de crédit dans le Ledger (à étudier plus tard, demande de Michel du 2026-12-10) : l'ancrer sur le
   modèle des factures de l'indicateur de l'accueil (date de facture, factures archivées, paiements) plutôt que sur le
   report manuel `998` (« carried »).

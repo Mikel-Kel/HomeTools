@@ -233,21 +233,27 @@ const origin =
       .join(", ")
   );
 
-const priceText =
-  computed(() =>
-    props.wine.priceChf === null
-      ? ""
-      : `CHF ${formatAmount(props.wine.priceChf)}`
-  );
+function chf(
+  amount: number | null
+): string {
+  return amount === null ? "" : `CHF ${formatAmount(amount)}`;
+}
 
-/* Champs affichés, valeur vide = « — ». */
+/* Champs affichés, valeur vide = « — » ; estimation en italique. */
 const fields =
   computed(() => [
-    { label: "Region", value: origin.value },
-    { label: "Location", value: props.wine.locationLabel ?? "" },
-    { label: "Price", value: priceText.value },
-    { label: "Purchased", value: formatDate(props.wine.purchasedAt) },
-    { label: "Hold until", value: props.wine.holdUntil?.toString() ?? "" },
+    { label: "Region", value: origin.value, estimated: false },
+    { label: "Location", value: props.wine.locationLabel ?? "", estimated: false },
+    { label: "Market value", value: chf(props.wine.priceChf), estimated: false },
+    {
+      label: "Purchase price",
+      value: chf(props.wine.purchasePriceChf),
+      estimated:
+        props.wine.purchasePriceEstimated &&
+        props.wine.purchasePriceChf !== null,
+    },
+    { label: "Purchased", value: formatDate(props.wine.purchasedAt), estimated: false },
+    { label: "Hold until", value: props.wine.holdUntil?.toString() ?? "", estimated: false },
   ]);
 
 /* Dégustation saisie mais pas encore envoyée. */
@@ -524,7 +530,12 @@ onBeforeUnmount(() => {
         :key="field.label"
       >
         <dt>{{ field.label }}</dt>
-        <dd>{{ field.value || "—" }}</dd>
+        <dd
+          :class="{ estimated: field.estimated }"
+          :title="field.estimated ? 'Estimated' : undefined"
+        >
+          {{ field.value || "—" }}
+        </dd>
       </div>
     </dl>
 
@@ -837,6 +848,10 @@ onBeforeUnmount(() => {
   margin: 2px 0 0;
 
   overflow-wrap: anywhere;
+}
+
+.fields dd.estimated {
+  font-style: italic;
 }
 
 .block {

@@ -6,6 +6,8 @@ import {
   type Ref,
 } from "vue";
 
+import { useRoute, useRouter } from "vue-router";
+
 import PageHeader from "@/components/PageHeader.vue";
 import ChipSelector from "@/components/ChipSelector.vue";
 import PillButton from "@/components/ui/PillButton.vue";
@@ -140,6 +142,38 @@ if (!stockOptions.some(option => option.value === stockScope.value)) {
 if (!sortOptions.some(option => option.value === sortKey.value)) {
   sortKey.value = "name";
 }
+
+/*
+  Demande de l'accueil (?view=toDrink) : vins en stock, sans
+  autre filtre, triés par « Drink before » ; adresse nettoyée.
+*/
+const route =
+  useRoute();
+
+const router =
+  useRouter();
+
+watch(
+  () => route.query.view,
+
+  view => {
+    if (view !== "toDrink") {
+      return;
+    }
+
+    resetFilters();
+    stockScope.value = "inStock";
+    sortKey.value = "drinkBefore";
+
+    void router.replace({
+      query: {},
+    });
+  },
+
+  {
+    immediate: true,
+  }
+);
 
 function fold(
   text: string

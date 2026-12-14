@@ -26,6 +26,11 @@ import {
   SPENDING_FOLDER,
 } from "@/contracts/spending";
 
+import {
+  useWinesToDrink,
+  type WineToDrink,
+} from "@/composables/useWinesToDrink";
+
 import { hasCapability } from "@/services/environment/environmentState";
 
 import type { DueState } from "@/utils/vehicleService";
@@ -73,6 +78,13 @@ import { formatDate } from "@/utils/dateFormat";
    du jour avec les règles de la page Indicators (choix de
    Michel, useVehicleDues) ; ouvre Indicators sur les véhicules
    avec la capacité portfolio.
+
+   Section « Wine cellar » (point 10, capacité wineCellar) :
+   bouteilles à boire cette année ou en retard, puis l'année
+   prochaine (12 mois, dates à l'année), d'après l'année
+   « Drink before » des vins en stock (useWinesToDrink), liste
+   dans l'info-bulle ; ouvre Wine cellar trié par « Drink
+   before ».
 
    Montant estimé (facture pas encore classée, prochaine
    facture) ou solde sans relevé (report ou aucun) : en
@@ -448,6 +460,65 @@ async function openVehicles() {
   });
 }
 
+/* =========================
+   Cave à vins
+========================= */
+
+const wineCellarShown =
+  computed(() =>
+    hasCapability("wineCellar")
+  );
+
+const {
+  loaded: winesLoaded,
+  currentYear,
+  toDrink: winesToDrink,
+  nextYear: winesNextYear,
+} = useWinesToDrink();
+
+function bottleCount(
+  list: WineToDrink[]
+): number {
+  return list.reduce((sum, item) => sum + item.wine.quantity, 0);
+}
+
+function wineCount(
+  list: WineToDrink[]
+): string {
+  return list.length
+    ? `${list.length} wine${list.length === 1 ? "" : "s"}`
+    : "none";
+}
+
+const lateWines =
+  computed(() =>
+    winesToDrink.value.filter(item => item.late).length
+  );
+
+function wineTitle(
+  list: WineToDrink[],
+  note: string
+): string {
+  return [
+    ...list.map(({ wine, late }) =>
+      `${wine.name}${wine.vintage ? ` ${wine.vintage}` : ""}: ` +
+      `${wine.quantity} bottle${wine.quantity === 1 ? "" : "s"}, ` +
+      `drink before ${wine.drinkBefore}` +
+      (late ? " — late" : "")
+    ),
+    `${note} Click to open Wine cellar.`,
+  ].join("\n");
+}
+
+async function openWineCellar() {
+  await router.push({
+    name: "wineCellar",
+    query: {
+      view: "toDrink",
+    },
+  });
+}
+
 async function openReconciliation(
   set: ReconciliationSet
 ) {
@@ -790,6 +861,63 @@ const cardsTitle =
         :class="dueClass(nextSan.san.state)"
       >
         {{ dueDate(nextSan.san.due) }}
+      </span>
+    </div>
+  </div>
+
+  <!-- WINE CELLAR -->
+
+  <div
+    v-if="wineCellarShown && winesLoaded"
+    class="indicator-section"
+  >
+    <div class="indicator-header indicator-grid">
+      <span class="col-title-left">
+        Wine cellar
+      </span>
+
+      <span>Bottles</span>
+    </div>
+
+    <div
+      class="indicator-row indicator-grid indicator-link"
+      :title="wineTitle(winesToDrink, `Drink before ${currentYear} or earlier.`)"
+      @click="openWineCellar"
+    >
+      <span class="indicator-label">
+        To drink
+
+        <span class="indicator-hint">
+          {{ wineCount(winesToDrink) }}{{ lateWines ? ` · ${lateWines} late` : "" }}
+        </span>
+      </span>
+
+      <span
+        class="indicator-amount"
+        :class="{ 'due-overdue': lateWines > 0 }"
+      >
+        {{ bottleCount(winesToDrink) }}
+      </span>
+    </div>
+
+    <div
+      class="indicator-row indicator-grid indicator-link"
+      :title="wineTitle(winesNextYear, `Drink before ${currentYear + 1}.`)"
+      @click="openWineCellar"
+    >
+      <span class="indicator-label">
+        Next 12 months
+
+        <span class="indicator-hint">
+          {{ wineCount(winesNextYear) }}
+        </span>
+      </span>
+
+      <span
+        class="indicator-amount"
+        :class="{ 'due-soon': winesNextYear.length > 0 }"
+      >
+        {{ bottleCount(winesNextYear) }}
       </span>
     </div>
   </div>

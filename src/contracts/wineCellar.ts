@@ -38,6 +38,8 @@ import {
                     "location": "EC", "locationLevel": 6,
                     "locationLabel": "EC6",
                     "priceChf": 100.0, "favorite": false,
+                    "purchasePriceChf": 60.0,
+                    "purchasePriceEstimated": false,
                     "drinkBefore": 2010, "holdUntil": null,
                     "purchasedAt": null, "comments": "…",
                     "photo": "wine/Etiquettes/w12.jpg",
@@ -116,7 +118,12 @@ export interface Wine {
   winery: string | null;
   quantity: number;
   locationId: number | null;
+  /* Valeur de marché d'un contenant. */
   priceChf: number | null;
+  /* Prix d'achat d'un contenant, TVA comprise (W8). */
+  purchasePriceChf: number | null;
+  /* Prix d'achat estimé, sans facture (W8). */
+  purchasePriceEstimated: boolean;
   favorite: boolean;
   drinkBefore: number | null;
   holdUntil: number | null;
@@ -281,6 +288,8 @@ function readWine(
     quantity: Math.max(0, asNumber(wine.quantity)),
     locationId: asId(wine.locationId),
     priceChf: asNullableNumber(wine.priceChf),
+    purchasePriceChf: asNullableNumber(wine.purchasePriceChf),
+    purchasePriceEstimated: wine.purchasePriceEstimated === true,
     favorite: wine.favorite === true,
     drinkBefore: asNullableNumber(wine.drinkBefore),
     holdUntil: asNullableNumber(wine.holdUntil),
@@ -358,7 +367,8 @@ export type WineEventType =
 /*
   WINE_SAVED, version 2 : payload { wineId, name, vintage,
   country, region, color, winery, bottleSizeId, locationId,
-  locationLevel, priceChf, favorite, drinkBefore, holdUntil,
+  locationLevel, priceChf, purchasePriceChf,
+  purchasePriceEstimated, favorite, drinkBefore, holdUntil,
   purchasedAt, comments, quantity, photo?, source }.
   wineId null : création, quantity = stock initial ;
   modification : tous les champs remplacés, quantity ignoré.
@@ -374,6 +384,12 @@ export type WineEventType =
   plus de 50 caractères (100 pour un producteur), étage sans
   emplacement ou hors de ses levelCount étages. La version 1
   est refusée par le Mac depuis W6.
+
+  purchasePriceChf et purchasePriceEstimated (W8) : prix
+  d'achat, TVA comprise, et indicateur d'estimation (sans
+  effet sans prix) ; toujours envoyés (une clé absente
+  laisserait le prix d'achat inchangé). Refus : montant
+  négatif.
 
   photo (facultatif, W7) : { copyFrom: <WineID> } (héritage,
   copie de la photo de ce vin) ou { image } (nouvelle image,
@@ -408,6 +424,8 @@ export interface WineSave {
   locationId: number | null;
   locationLevel: number | null;
   priceChf: number | null;
+  purchasePriceChf: number | null;
+  purchasePriceEstimated: boolean;
   favorite: boolean;
   drinkBefore: number | null;
   holdUntil: number | null;

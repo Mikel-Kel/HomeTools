@@ -126,6 +126,8 @@ const color = ref(props.wine?.color ?? "");
 const winery = ref(props.wine?.winery ?? "");
 const locationId = ref<number | null>(props.wine?.locationId ?? null);
 const price = ref(text(props.wine?.priceChf));
+const purchasePrice = ref(text(props.wine?.purchasePriceChf));
+const purchasePriceEstimated = ref(props.wine?.purchasePriceEstimated ?? false);
 const favorite = ref(props.wine?.favorite ?? false);
 const drinkBefore = ref(text(props.wine?.drinkBefore));
 const holdUntil = ref(text(props.wine?.holdUntil));
@@ -433,7 +435,10 @@ const errors =
       lengthError("Region", region.value, WINE_REGION_MAX_LENGTH),
       lengthError("Winery", winery.value, WINE_WINERY_MAX_LENGTH),
       Number.isNaN(parsePrice(price.value))
-        ? "Price: a positive amount (up to 2 decimals)."
+        ? "Market value: a positive amount (up to 2 decimals)."
+        : "",
+      Number.isNaN(parsePrice(purchasePrice.value))
+        ? "Purchase price: a positive amount (up to 2 decimals)."
         : "",
       yearError("Drink before", drinkBefore.value),
       yearError("Hold until", holdUntil.value),
@@ -512,6 +517,9 @@ const payload =
     locationId: locationId.value,
     locationLevel: locationId.value === null ? null : locationLevel.value,
     priceChf: parsePrice(price.value),
+    purchasePriceChf: parsePrice(purchasePrice.value),
+    purchasePriceEstimated:
+      purchasePrice.value.trim() !== "" && purchasePriceEstimated.value,
     favorite: favorite.value,
     drinkBefore: parseYear(drinkBefore.value),
     holdUntil: parseYear(holdUntil.value),
@@ -797,7 +805,7 @@ onBeforeUnmount(() => {
       </label>
 
       <label class="field">
-        <span class="field-label">Price (CHF)</span>
+        <span class="field-label">Market value (CHF)</span>
 
         <input
           v-model="price"
@@ -805,6 +813,26 @@ onBeforeUnmount(() => {
           inputmode="decimal"
           autocomplete="off"
         />
+      </label>
+
+      <label class="field">
+        <span class="field-label">Purchase price (CHF)</span>
+
+        <input
+          v-model="purchasePrice"
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+        />
+      </label>
+
+      <label class="checkbox">
+        <input
+          v-model="purchasePriceEstimated"
+          type="checkbox"
+          :disabled="!purchasePrice.trim()"
+        />
+        Estimated purchase price
       </label>
 
       <label class="field">
