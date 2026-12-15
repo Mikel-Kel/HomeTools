@@ -1326,7 +1326,9 @@ const openGroups =
 /*
   Les groupes et sections ouverts le restent lorsque la
   liste change. À défaut, le premier groupe est ouvert,
-  ainsi que la première section de chaque groupe.
+  ainsi que la première section de chaque groupe ; la liste
+  à plat (Off budget) reste repliée (choix de Michel), sauf
+  un groupe unique.
 */
 watch(
   detailGroups,
@@ -1370,6 +1372,7 @@ watch(
       );
 
     if (
+      (!props.flat || groups.length === 1) &&
       groups.length &&
       !groups.some(
         group =>
@@ -1393,6 +1396,7 @@ watch(
         );
 
       if (
+        !props.flat &&
         sections.length &&
         !sections.some(
           section =>
