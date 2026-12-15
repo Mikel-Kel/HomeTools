@@ -7,6 +7,7 @@ import { useRemoteJson } from "@/composables/useRemoteJson";
 import {
   compareStates,
   useVehicleDues,
+  worstState,
   type VehicleDue,
 } from "@/composables/useVehicleDues";
 
@@ -90,6 +91,22 @@ import { formatDate } from "@/utils/dateFormat";
    facture) ou solde sans relevé (report ou aucun) : en
    italique, comme dans le Ledger.
 ========================= */
+
+/*
+  Partie de l'accueil affichée (choix de Michel) : « alerts »,
+  seulement ce qui demande de l'attention, en tête ; « finance »
+  (soldes, suivi) et « home » (véhicules, cave), dans les onglets.
+*/
+const props =
+  defineProps<{
+    section: "alerts" | "finance" | "home";
+  }>();
+
+const showFinance =
+  computed(() => props.section === "finance");
+
+const showHome =
+  computed(() => props.section === "home");
 
 const indicators =
   useRemoteJson({
@@ -551,6 +568,191 @@ const hasData =
     )
   );
 
+/* =========================
+   Alertes
+
+   Seulement ce qui demande de l'attention, le plus grave en
+   tête ; même info-bulle et même clic que la ligne détaillée.
+========================= */
+
+type AlertLevel = "critical" | "warning" | "info";
+
+interface HomeAlert {
+  key: string;
+  level: AlertLevel;
+  label: string;
+  hint: string;
+  value: string;
+  title: string;
+  open: () => void;
+}
+
+const ALERT_RANK: Record<AlertLevel, number> = {
+  critical: 0,
+  warning: 1,
+  info: 2,
+};
+
+/* Facture de carte dans moins de 10 jours ; remboursement attendu depuis plus de 60 jours. */
+const CARD_DUE_DAYS = 10;
+const REIMBURSE_LATE_DAYS = 60;
+
+function daysFromToday(
+  isoDate: string
+): number {
+  const today =
+    new Date();
+
+  const midnight =
+    Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+
+  return Math.round(
+    (Date.parse(`${isoDate.slice(0, 10)}T00:00:00Z`) - midnight) / 86_400_000
+  );
+}
+
+function vehicleAlert(
+  key: string,
+  label: string,
+  states: DueState[],
+  value: string,
+  title: string
+): HomeAlert | null {
+  const worst =
+    states.reduce<DueState>((a, b) => worstState(a, b), "ok");
+
+  return worst === "ok"
+    ? null
+    : {
+        key,
+        level: worst === "overdue" ? "critical" : "warning",
+        label,
+        hint: stateCounts(states).replace(/^ · /, ""),
+        value,
+        title,
+        open: openVehicles,
+      };
+}
+
+const alerts =
+  computed<HomeAlert[]>(() => {
+    const list: (HomeAlert | null)[] = [];
+
+    const payment =
+      nextPaymentDate.value;
+
+    if (
+      cards.value &&
+      payment &&
+      daysFromToday(payment) <= CARD_DUE_DAYS
+    ) {
+      list.push({
+        key: "cards",
+        level: "warning",
+        label: "Credit card bill",
+        hint: `due ${shortDate(payment)}`,
+        value: formatAmount(cards.value.nextTotalChf),
+        title: cardsTitle.value,
+        open: openLedger,
+      });
+    }
+
+    if (unallocated.value?.count) {
+      list.push({
+        key: "unallocated",
+        level: "info",
+        label: "To allocate",
+        hint: `${unallocated.value.count} movement${unallocated.value.count === 1 ? "" : "s"}`,
+        value: formatAmount(unallocated.value.absoluteAmount),
+        title: unallocatedTitle.value,
+        open: openSpending,
+      });
+    }
+
+    const reimbursed =
+      toBeReimbursed.value;
+
+    if (reimbursed?.count) {
+      const late =
+        reimbursed.oldestDate !== null &&
+        -daysFromToday(reimbursed.oldestDate) > REIMBURSE_LATE_DAYS;
+
+      list.push({
+        key: "toBeReimbursed",
+        level: late ? "warning" : "info",
+        label: "To be reimbursed",
+        hint:
+          `${reimbursed.count} allocation${reimbursed.count === 1 ? "" : "s"}` +
+          (reimbursed.oldestDate ? ` since ${formatDate(reimbursed.oldestDate, "text")}` : ""),
+        value: formatAmount(reimbursed.totalChf),
+        title: toBeReimbursedTitle.value,
+        open: openToBeReimbursed,
+      });
+    }
+
+    for (const spread of reconciliation.value) {
+      if (Math.abs(spread.spreadChf) >= 0.005) {
+        list.push({
+          key: `reconciliation-${spread.set}`,
+          level: "warning",
+          label: `${RECONCILIATION_LABELS[spread.set]} gap`,
+          hint: reconciliationHint(spread),
+          value: formatAmount(spread.spreadChf),
+          title: reconciliationTitle(spread),
+          open: () => openReconciliation(spread.set),
+        });
+      }
+    }
+
+    if (nextService.value) {
+      list.push(
+        vehicleAlert(
+          "services",
+          `Service — ${nextService.value.label}`,
+          services.value.map(vehicle => vehicle.serviceState),
+          serviceAmount(nextService.value),
+          servicesTitle.value
+        )
+      );
+    }
+
+    if (nextSan.value) {
+      list.push(
+        vehicleAlert(
+          "san",
+          `SAN — ${nextSan.value.label}`,
+          sanList.value.map(vehicle => vehicle.san.state),
+          dueDate(nextSan.value.san.due),
+          sanTitle.value
+        )
+      );
+    }
+
+    if (wineCellarShown.value && winesToDrink.value.length) {
+      list.push({
+        key: "wines",
+        level: lateWines.value ? "critical" : "warning",
+        label: lateWines.value ? "Wines late" : "Wines to drink",
+        hint:
+          wineCount(winesToDrink.value) +
+          (lateWines.value ? ` · ${lateWines.value} late` : ""),
+        value: `${bottleCount(winesToDrink.value)} btl`,
+        title: wineTitle(winesToDrink.value, `Drink before ${currentYear} or earlier.`),
+        open: openWineCellar,
+      });
+    }
+
+    return list
+      .filter((alert): alert is HomeAlert => alert !== null)
+      .sort((a, b) => ALERT_RANK[a.level] - ALERT_RANK[b.level]);
+  });
+
+/* Pas de « rien à signaler » avant le premier chargement. */
+const alertsReady =
+  computed(() =>
+    Boolean(indicators.data.value || spendingFile.data.value)
+  );
+
 const incompleteNote =
   "Some amounts have no exchange rate and are not included.";
 
@@ -634,14 +836,64 @@ const cardsTitle =
 
 <template>
   <div
-    v-if="indicators.error.value"
+    v-if="section === 'alerts' && indicators.error.value"
     class="indicators-error"
   >
     {{ indicators.error.value }}
   </div>
 
+  <!-- ALERTS -->
+
   <div
-    v-if="hasData"
+    v-if="section === 'alerts' && alertsReady"
+    class="indicator-section alerts"
+  >
+    <div class="indicator-header indicator-grid">
+      <span class="col-title-left">
+        Attention
+      </span>
+
+      <span>{{ alerts.length || "" }}</span>
+    </div>
+
+    <div
+      v-for="alert in alerts"
+      :key="alert.key"
+      class="indicator-row indicator-grid indicator-link alert-row"
+      :title="alert.title"
+      @click="alert.open"
+    >
+      <span class="indicator-label">
+        <span
+          class="alert-dot"
+          :class="alert.level"
+        ></span>
+
+        {{ alert.label }}
+
+        <span class="indicator-hint">
+          {{ alert.hint }}
+        </span>
+      </span>
+
+      <span
+        class="indicator-amount"
+        :class="`alert-${alert.level}`"
+      >
+        {{ alert.value }}
+      </span>
+    </div>
+
+    <div
+      v-if="!alerts.length"
+      class="indicator-row all-clear"
+    >
+      Nothing needs attention.
+    </div>
+  </div>
+
+  <div
+    v-if="showFinance && hasData"
     class="indicator-section"
   >
     <div class="indicator-header indicator-grid">
@@ -729,7 +981,7 @@ const cardsTitle =
   <!-- FOLLOW-UP -->
 
   <div
-    v-if="toBeReimbursed || reconciliation.length || offBudget"
+    v-if="showFinance && (toBeReimbursed || reconciliation.length || offBudget)"
     class="indicator-section"
   >
     <div class="indicator-header indicator-grid">
@@ -807,7 +1059,7 @@ const cardsTitle =
   <!-- VEHICLES -->
 
   <div
-    v-if="vehicles.length"
+    v-if="showHome && vehicles.length"
     class="indicator-section"
   >
     <div class="indicator-header indicator-grid">
@@ -868,7 +1120,7 @@ const cardsTitle =
   <!-- WINE CELLAR -->
 
   <div
-    v-if="wineCellarShown && winesLoaded"
+    v-if="showHome && wineCellarShown && winesLoaded"
     class="indicator-section"
   >
     <div class="indicator-header indicator-grid">
@@ -1028,6 +1280,46 @@ const cardsTitle =
 .due-overdue {
   color: var(--negative);
   font-weight: 700;
+}
+
+/* Alertes */
+.alert-dot {
+  display: inline-block;
+
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+
+  border-radius: 50%;
+
+  vertical-align: middle;
+}
+
+.alert-dot.critical {
+  background: var(--negative);
+}
+
+.alert-dot.warning {
+  background: var(--warning);
+}
+
+.alert-dot.info {
+  background: var(--primary);
+}
+
+.alert-critical {
+  color: var(--negative);
+  font-weight: 700;
+}
+
+.alert-warning {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.all-clear {
+  color: var(--positive);
+  cursor: default;
 }
 
 .indicators-error {

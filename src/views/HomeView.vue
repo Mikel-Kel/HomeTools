@@ -5,6 +5,8 @@ import {
   ref,
 } from "vue";
 
+import { usePersistentRef } from "@/composables/usePersistentRef";
+
 /* =========================
    Device detection
 ========================= */
@@ -17,15 +19,6 @@ const device =
   detectDevice();
 
 /* =========================
-   Number formatting
-========================= */
-
-import {
-  formatAmount,
-  formatInteger,
-} from "@/utils/amountFormat";
-
-/* =========================
    Storage access
 ========================= */
 
@@ -36,10 +29,7 @@ import {
 /* Libellé de l'environnement, affiché avec l'état du stockage. */
 import {
   environment,
-  hasCapability,
 } from "@/services/environment/environmentState";
-
-import { useRouter } from "vue-router";
 
 const {
   backend,
@@ -115,12 +105,7 @@ import {
   HOME_SUMMARY_FOLDER,
   readHomeSummary,
   readSecurityParameters,
-  type SecurityQuote,
 } from "@/contracts/home";
-
-import {
-  formatDate,
-} from "@/utils/dateFormat";
 
 /* =========================
    Theme
@@ -142,6 +127,9 @@ const {
 import AppTitle from "@/components/AppTitle.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import HomeIndicators from "@/components/home/HomeIndicators.vue";
+import HomeMarkets from "@/components/home/HomeMarkets.vue";
+import SegmentedControl from "@/components/ui/SegmentedControl.vue";
+import type { SecuritySummary } from "@/components/home/homeMarkets";
 
 /* =========================
    App version
@@ -202,42 +190,11 @@ const fxRates =
     summary.data.value?.fx ?? []
   );
 
-interface SecuritySummary
-  extends SecurityQuote {
-  description: string;
-  isin: string | null;
-  currency: string | null;
-  value: number;
-}
-
 /*
   Les titres suivent l’ordre de securities.list
   (AppParameters.json) ; un titre désactivé, ou sans cours
   dans homeSummary.json, n’est pas affiché.
 */
-/* Clic sur un titre : détail de sa position dans Portfolio (par
-   l'ISIN, sinon la liste), avec la capacité seulement. */
-const router =
-  useRouter();
-
-const portfolioLink =
-  computed(() =>
-    hasCapability("portfolio")
-  );
-
-async function openPortfolio(
-  isin: string | null
-) {
-  if (!portfolioLink.value) {
-    return;
-  }
-
-  await router.push({
-    name: "portfolio",
-    query: isin ? { isin } : {},
-  });
-}
-
 const securities =
   computed<SecuritySummary[]>(() => {
     const quotes =
@@ -278,36 +235,6 @@ const securities =
         (security): security is SecuritySummary =>
           security !== null
       );
-  });
-
-const asOf =
-  computed(() => {
-    const dates = [
-      ...markets.value.map(
-        (item) => item.asOf
-      ),
-
-      ...fxRates.value.map(
-        (item) => item.asOf
-      ),
-
-      ...securities.value.map(
-        (item) => item.asOf
-      ),
-    ].filter(
-      (value): value is string =>
-        Boolean(value)
-    );
-
-    if (!dates.length) {
-      return null;
-    }
-
-    /*
-      Les dates ISO se trient naturellement ; la plus
-      récente toutes sections confondues est affichée.
-    */
-    return dates.sort().at(-1) ?? null;
   });
 
 /* =========================
@@ -376,42 +303,23 @@ onMounted(async () => {
 });
 
 /* =========================
-   Formatting
+   Présentation de l'accueil
+
+   Liste « Attention » en tête, puis le détail en onglets
+   (choix de Michel) : Markets par défaut, Finance (soldes,
+   suivi), Home (véhicules, cave).
 ========================= */
 
-function formatPercent(
-  value: number | null,
-  decimals = 1
-): string {
-  if (
-    value === null ||
-    Number.isNaN(value)
-  ) {
-    return "–";
-  }
+type HomeTab = "markets" | "finance" | "home";
 
-  return (
-    `${value >= 0 ? "+" : ""}` +
-    `${value.toFixed(decimals)}%`
-  );
-}
+const tabOptions: { value: HomeTab; label: string }[] = [
+  { value: "markets", label: "Markets" },
+  { value: "finance", label: "Finance" },
+  { value: "home", label: "Home" },
+];
 
-function performanceClass(
-  value: number | null
-): {
-  positive: boolean;
-  negative: boolean;
-} {
-  return {
-    positive:
-      value !== null &&
-      value >= 0,
-
-    negative:
-      value !== null &&
-      value < 0,
-  };
-}
+const tab =
+  usePersistentRef<HomeTab>("home.tab", "markets");
 </script>
 
 <template>
@@ -535,288 +443,26 @@ function performanceClass(
       <!-- RIGHT -->
 
       <div class="home-right">
-        <!-- KEY INDICATORS (soldes, cartes de crédit) -->
+        <HomeIndicators section="alerts" />
 
-        <HomeIndicators />
-
-        <!-- MARKETS -->
-
-        <div
-          v-if="markets.length"
-          class="summary-section markets"
-        >
-          <div class="summary-header-grid">
-            <span class="col-title-left">
-              Markets
-            </span>
-
-            <span>Closing</span>
-            <span>Δ D</span>
-            <span>YTD</span>
-            <span>1 Y</span>
-          </div>
-
-          <div class="summary-list">
-            <div
-              v-for="market in markets"
-              :key="market.code"
-              class="summary-item"
-            >
-              <span class="summary-code">
-                {{ market.code }}
-              </span>
-
-              <span class="summary-value">
-                {{
-                  formatInteger(
-                    market.value
-                  )
-                }}
-              </span>
-
-              <span
-                class="summary-change"
-                :class="
-                  performanceClass(
-                    market.change
-                  )
-                "
-              >
-                {{
-                  formatPercent(
-                    market.change,
-                    2
-                  )
-                }}
-              </span>
-
-              <span
-                class="summary-ytd"
-                :class="
-                  performanceClass(
-                    market.ytd
-                  )
-                "
-              >
-                {{
-                  formatPercent(
-                    market.ytd,
-                    1
-                  )
-                }}
-              </span>
-
-              <span
-                class="summary-y1"
-                :class="
-                  performanceClass(
-                    market.y1
-                  )
-                "
-              >
-                {{
-                  formatPercent(
-                    market.y1,
-                    1
-                  )
-                }}
-              </span>
-            </div>
-          </div>
+        <div class="home-tabs">
+          <SegmentedControl
+            v-model="tab"
+            :options="tabOptions"
+          />
         </div>
 
-        <!-- FX -->
+        <HomeMarkets
+          v-if="tab === 'markets'"
+          :markets="markets"
+          :fx-rates="fxRates"
+          :securities="securities"
+        />
 
-        <div
-          v-if="fxRates.length"
-          class="summary-section fx"
-        >
-          <div class="summary-header-grid">
-            <span class="col-title-left">
-              FX Rates
-            </span>
-
-            <span>Rate</span>
-            <span>Δ D</span>
-            <span>YTD</span>
-            <span>1 Y</span>
-          </div>
-
-          <div class="summary-list">
-            <div
-              v-for="rate in fxRates"
-              :key="rate.code"
-              class="summary-item"
-            >
-              <span class="summary-code">
-                {{ rate.code }}
-              </span>
-
-              <span class="summary-value">
-                {{ rate.rate.toFixed(4) }}
-              </span>
-
-              <span
-                class="summary-change"
-                :class="
-                  performanceClass(
-                    rate.change
-                  )
-                "
-              >
-                {{
-                  formatPercent(
-                    rate.change,
-                    2
-                  )
-                }}
-              </span>
-
-              <span
-                class="summary-ytd"
-                :class="
-                  performanceClass(
-                    rate.ytd
-                  )
-                "
-              >
-                {{
-                  formatPercent(
-                    rate.ytd,
-                    1
-                  )
-                }}
-              </span>
-
-              <span
-                class="summary-y1"
-                :class="
-                  performanceClass(
-                    rate.y1
-                  )
-                "
-              >
-                {{
-                  formatPercent(
-                    rate.y1,
-                    1
-                  )
-                }}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- SECURITIES -->
-
-        <div
-          v-if="securities.length"
-          class="summary-section securities"
-        >
-          <div class="summary-header-grid">
-            <span class="col-title-left">
-              Securities
-            </span>
-
-            <span>Closing</span>
-            <span>Δ D</span>
-            <span>YTD</span>
-            <span>1 Y</span>
-          </div>
-
-          <div class="summary-list">
-            <div
-              v-for="security in securities"
-              :key="security.code"
-              class="summary-item"
-              :class="{ 'summary-link': portfolioLink }"
-              @click="openPortfolio(security.isin)"
-            >
-              <span
-                class="summary-code security-code"
-                :title="
-                  security.description
-                "
-              >
-                {{ security.code }}
-              </span>
-
-              <span
-                class="summary-value"
-                :title="
-                  security.currency ?? ''
-                "
-              >
-                {{
-                  formatAmount(
-                    security.value
-                  )
-                }}
-              </span>
-
-              <span
-                class="summary-change"
-                :class="
-                  performanceClass(
-                    security.change
-                  )
-                "
-              >
-                {{
-                  formatPercent(
-                    security.change,
-                    2
-                  )
-                }}
-              </span>
-
-              <span
-                class="summary-ytd"
-                :class="
-                  performanceClass(
-                    security.ytd
-                  )
-                "
-              >
-                {{
-                  formatPercent(
-                    security.ytd,
-                    1
-                  )
-                }}
-              </span>
-
-              <span
-                class="summary-y1"
-                :class="
-                  performanceClass(
-                    security.y1
-                  )
-                "
-              >
-                {{
-                  formatPercent(
-                    security.y1,
-                    1
-                  )
-                }}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div
-          v-if="asOf"
-          class="markets-asof"
-        >
-          As of
-          {{
-            formatDate(
-              asOf,
-              "text"
-            )
-          }}
-        </div>
+        <HomeIndicators
+          v-else
+          :section="tab"
+        />
       </div>
     </div>
 
@@ -963,6 +609,10 @@ function performanceClass(
   margin-right: 60px;
 }
 
+.home-tabs {
+  margin-bottom: 16px;
+}
+
 /* =========================
    Menu
 ========================= */
@@ -1009,134 +659,6 @@ function performanceClass(
 
 .menu-item.dev {
   opacity: 0.6;
-}
-
-/* =========================
-   Summary
-========================= */
-
-.summary-section {
-  width: 100%;
-  max-width: 460px;
-}
-
-.summary-section +
-.summary-section {
-  margin-top: 24px;
-}
-
-.summary-header-grid,
-.summary-item {
-  display: grid;
-
-  grid-template-columns:
-    120px
-    1fr
-    70px
-    70px
-    70px;
-
-  align-items: center;
-  gap: 12px;
-}
-
-/*
-  Titre de section distinct des lignes : petites capitales
-  dans la couleur principale, rangée d'en-tête soulignée.
-  Même présentation dans HomeIndicators.vue.
-*/
-.summary-header-grid {
-  margin-bottom: 4px;
-  padding-bottom: 4px;
-
-  border-bottom:
-    1px solid
-    var(--primary);
-
-  font-size: 0.75rem;
-  color: var(--text-soft);
-}
-
-.col-title-left {
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--primary);
-}
-
-.summary-header-grid
-span:not(:first-child) {
-  padding-right: 10px;
-  text-align: right;
-}
-
-.summary-item {
-  padding: 5px 0;
-
-  border-bottom:
-    1px solid
-    var(--border);
-
-  font-size: 0.85rem;
-}
-
-.summary-item:last-child {
-  border-bottom: none;
-}
-
-.summary-link {
-  cursor: pointer;
-}
-
-.summary-link:hover .summary-code {
-  color: var(--primary);
-}
-
-.summary-item
-span:not(:first-child) {
-  text-align: right;
-}
-
-.summary-code {
-  overflow: hidden;
-
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.security-code {
-  cursor: help;
-}
-
-.summary-value,
-.summary-change,
-.summary-ytd,
-.summary-y1 {
-  font-variant-numeric:
-    tabular-nums;
-}
-
-.summary-change.positive,
-.summary-ytd.positive,
-.summary-y1.positive {
-  color: var(--positive);
-}
-
-.summary-change.negative,
-.summary-ytd.negative,
-.summary-y1.negative {
-  color: var(--negative);
-}
-
-.markets-asof {
-  margin-top: 8px;
-
-  text-align: center;
-
-  font-size: 0.7rem;
-  color: var(--text-muted);
 }
 
 /* =========================
