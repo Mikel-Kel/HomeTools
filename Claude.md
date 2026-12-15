@@ -202,13 +202,16 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   filtre « To review », « Apply » de l'allocation de l'historique) et suppression groupée (`RULES_DELETED`,
   `…_BATCH.json`) dans Rules. `allocRule` des types d'opération n'est plus lu ni envoyé (§ 27).
 
-- Présentation de l'accueil (`HomeView.vue`, choix de Michel du 2026-12-15) : liste « Attention » en tête, puis
-  onglets Markets (par défaut, `HomeMarkets.vue`), Finance (soldes, suivi) et Home (véhicules, cave), onglet gardé
-  en session. `HomeIndicators` est monté par partie (prop `section` : `alerts`, `finance`, `home`). « Attention » ne
-  montre que ce qui demande d'agir, le plus grave en tête (rouge, orange, bleu), avec l'info-bulle et le clic de la
-  ligne détaillée : facture de carte due dans 10 jours au plus, mouvements à allouer, « To be reimbursed » (orange
-  au-delà de 60 jours), écarts Transfers et Off B/S, services et SAN dus ou en retard, vins à boire ; rien d'autre
-  (« Nothing needs attention. »).
+- Présentation de l'accueil (`HomeView.vue`, choix de Michel du 2026-12-15) : trois colonnes, menu (libellés
+  complets ; menu réduit aux icônes essayé puis écarté), liste « Attention », puis onglets Markets
+  (par défaut, `HomeMarkets.vue`), Finance (soldes, suivi) et Home (véhicules, cave), onglet gardé en session.
+  `HomeIndicators` est monté par partie (prop `section` : `alerts`, `finance`, `home`). « Attention » ne montre que ce
+  qui demande d'agir, le plus grave en tête (rouge, orange, bleu), avec l'info-bulle et le clic de la ligne détaillée :
+  solde bas d'un compte (rouge si négatif), facture de carte bientôt due, « To allocate » (orange si ancien, rouge
+  au-delà d'un montant), « To be reimbursed » (orange si ancien), hors-budget de l'année au-delà d'un montant, écarts Transfers et Off B/S, services et SAN dus ou
+  en retard, vins à boire ; rien d'autre (« Nothing needs attention. »). Seuils dans la section `homeAlerts`
+  d'`AppParameters.json` (lecteur `src/contracts/homeAlerts.ts`, défauts si absente ; créée par les conditions
+  initiales du Backend).
 - Indicateurs de l'accueil (`HomeIndicators.vue`, `src/components/home/`) : contrat
   `../Backend/docs/home-indicators-contract.md` en version 1.5, lecteur `src/contracts/homeIndicators.ts`, fichier
   `settings/homeIndicators.json` (facultatif) écrit par le Mac à chaque export du ledger. Soldes des comptes actifs

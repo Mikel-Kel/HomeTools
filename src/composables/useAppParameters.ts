@@ -2,6 +2,10 @@
 
 import { ref } from "vue"
 import { loadJSONFromFolder } from "@/services/driveAdapter"
+import {
+  readHomeAlertThresholds,
+  type HomeAlertThresholds
+} from "@/contracts/homeAlerts"
 
 /* =========================
    Types
@@ -19,6 +23,7 @@ export interface AppParameters {
   followUpSpreadLimit?: number
   offBudgetTagId?: number
   archiveFolders?: ArchiveFolderConfig[]
+  homeAlerts?: HomeAlertThresholds
 }
 
 /* =========================
@@ -66,7 +71,9 @@ export function useAppParameters() {
           data?.runtime?.offBudgetTagId ??
           data?.offBudgetTagId,
 
-        archiveFolders: data?.archiveFolders
+        archiveFolders: data?.archiveFolders,
+
+        homeAlerts: readHomeAlertThresholds(data?.homeAlerts)
       }
 
     } catch (e: any) {

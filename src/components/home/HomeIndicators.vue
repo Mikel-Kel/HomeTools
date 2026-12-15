@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 
+import { useAppParameters } from "@/composables/useAppParameters";
 import { useRemoteJson } from "@/composables/useRemoteJson";
 
 import {
@@ -18,6 +19,8 @@ import {
   type CardBillLine,
   type ReconciliationSpread,
 } from "@/contracts/homeIndicators";
+
+import { HOME_ALERT_DEFAULTS } from "@/contracts/homeAlerts";
 
 import type { ReconciliationSet } from "@/contracts/reconciliation";
 
@@ -155,6 +158,16 @@ interface UnallocatedTotal {
   label: string;
   count: number;
   absoluteAmount: number;
+  oldestDate: string | null;
+}
+
+function oldestOf(
+  dates: (string | null)[]
+): string | null {
+  return dates
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .at(0) ?? null;
 }
 
 /* Par compte, dans l'ordre de Spending ; montants en valeur absolue. */
@@ -181,6 +194,7 @@ const unallocatedByAccount =
             total + Math.abs(record.amount),
           0
         ),
+        oldestDate: oldestOf(records.map(record => record.date)),
       };
     });
   });
@@ -197,6 +211,9 @@ const unallocated =
           absoluteAmount: unallocatedByAccount.value.reduce(
             (total, account) => total + account.absoluteAmount,
             0
+          ),
+          oldestDate: oldestOf(
+            unallocatedByAccount.value.map(account => account.oldestDate)
           ),
         }
       : null
@@ -593,9 +610,14 @@ const ALERT_RANK: Record<AlertLevel, number> = {
   info: 2,
 };
 
-/* Facture de carte dans moins de 10 jours ; remboursement attendu depuis plus de 60 jours. */
-const CARD_DUE_DAYS = 10;
-const REIMBURSE_LATE_DAYS = 60;
+/* Seuils : section homeAlerts d'AppParameters.json (src/contracts/homeAlerts.ts). */
+const { appParameters } =
+  useAppParameters();
+
+const thresholds =
+  computed(() =>
+    appParameters.value?.homeAlerts ?? HOME_ALERT_DEFAULTS
+  );
 
 function daysFromToday(
   isoDate: string
@@ -644,7 +666,7 @@ const alerts =
     if (
       cards.value &&
       payment &&
-      daysFromToday(payment) <= CARD_DUE_DAYS
+      daysFromToday(payment) <= thresholds.value.cardDueDays
     ) {
       list.push({
         key: "cards",
@@ -657,13 +679,42 @@ const alerts =
       });
     }
 
-    if (unallocated.value?.count) {
+    for (const account of accounts.value?.items ?? []) {
+      if (
+        account.balanceChf !== null &&
+        account.balanceChf < thresholds.value.lowBalanceChf
+      ) {
+        list.push({
+          key: `balance-${account.accountId}`,
+          level: account.balanceChf < 0 ? "critical" : "warning",
+          label: `Low balance — ${account.label}`,
+          hint: account.balanceDate ? shortDate(account.balanceDate) : "",
+          value: `${account.currency === "CHF" ? "" : `${account.currency} `}${formatAmount(account.balance)}`,
+          title: accountsTitle.value,
+          open: openLedger,
+        });
+      }
+    }
+
+    const toAllocate =
+      unallocated.value;
+
+    if (toAllocate?.count) {
+      const late =
+        toAllocate.oldestDate !== null &&
+        -daysFromToday(toAllocate.oldestDate) > thresholds.value.unallocatedLateDays;
+
       list.push({
         key: "unallocated",
-        level: "info",
+        level:
+          toAllocate.absoluteAmount > thresholds.value.unallocatedHighChf
+            ? "critical"
+            : late ? "warning" : "info",
         label: "To allocate",
-        hint: `${unallocated.value.count} movement${unallocated.value.count === 1 ? "" : "s"}`,
-        value: formatAmount(unallocated.value.absoluteAmount),
+        hint:
+          `${toAllocate.count} movement${toAllocate.count === 1 ? "" : "s"}` +
+          (toAllocate.oldestDate ? ` since ${formatDate(toAllocate.oldestDate, "text")}` : ""),
+        value: formatAmount(toAllocate.absoluteAmount),
         title: unallocatedTitle.value,
         open: openSpending,
       });
@@ -675,7 +726,7 @@ const alerts =
     if (reimbursed?.count) {
       const late =
         reimbursed.oldestDate !== null &&
-        -daysFromToday(reimbursed.oldestDate) > REIMBURSE_LATE_DAYS;
+        -daysFromToday(reimbursed.oldestDate) > thresholds.value.reimburseLateDays;
 
       list.push({
         key: "toBeReimbursed",
@@ -687,6 +738,21 @@ const alerts =
         value: formatAmount(reimbursed.totalChf),
         title: toBeReimbursedTitle.value,
         open: openToBeReimbursed,
+      });
+    }
+
+    if (
+      offBudget.value &&
+      offBudget.value.totalChf > thresholds.value.offBudgetHighChf
+    ) {
+      list.push({
+        key: "offBudget",
+        level: "warning",
+        label: `Off budget ${offBudget.value.year}`,
+        hint: `over ${formatAmount(thresholds.value.offBudgetHighChf)}`,
+        value: formatAmount(offBudget.value.totalChf),
+        title: offBudgetTitle.value,
+        open: openOffBudget,
       });
     }
 

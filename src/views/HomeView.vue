@@ -305,9 +305,9 @@ onMounted(async () => {
 /* =========================
    Présentation de l'accueil
 
-   Liste « Attention » en tête, puis le détail en onglets
-   (choix de Michel) : Markets par défaut, Finance (soldes,
-   suivi), Home (véhicules, cave).
+   Trois colonnes (choix de Michel) : menu, liste « Attention »,
+   puis le détail en onglets : Markets par défaut, Finance
+   (soldes, suivi), Home (véhicules, cave).
 ========================= */
 
 type HomeTab = "markets" | "finance" | "home";
@@ -406,7 +406,7 @@ const tab =
     ========================== -->
 
     <div class="home-content">
-      <!-- LEFT -->
+      <!-- MENU -->
 
       <div class="home-left">
         <ul class="menu">
@@ -440,17 +440,27 @@ const tab =
         </ul>
       </div>
 
-      <!-- RIGHT -->
+      <!--
+        Onglets sur leur propre ligne de la grille : « Attention »
+        commence à la hauteur de la première section des onglets.
+      -->
 
-      <div class="home-right">
+      <div class="home-tabs">
+        <SegmentedControl
+          v-model="tab"
+          :options="tabOptions"
+        />
+      </div>
+
+      <!-- ATTENTION -->
+
+      <div class="home-alerts">
         <HomeIndicators section="alerts" />
+      </div>
 
-        <div class="home-tabs">
-          <SegmentedControl
-            v-model="tab"
-            :options="tabOptions"
-          />
-        </div>
+      <!-- DÉTAIL -->
+
+      <div class="home-details">
 
         <HomeMarkets
           v-if="tab === 'markets'"
@@ -595,22 +605,39 @@ const tab =
 
 .home-content {
   display: grid;
-  grid-template-columns: 1fr 520px;
-  gap: 16px;
+  grid-template-columns: auto minmax(280px, 1fr) 520px;
+  /* La hauteur du menu va à la ligne du contenu, pas à celle des onglets. */
+  grid-template-rows: auto 1fr;
+  gap: 16px 24px;
 
   margin-top: 1rem;
 
   align-items: start;
 }
 
-.home-right {
-  position: sticky;
-  top: 1rem;
-  margin-right: 60px;
+.home-left {
+  grid-column: 1;
+  grid-row: 1 / span 2;
 }
 
 .home-tabs {
-  margin-bottom: 16px;
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.home-alerts {
+  grid-column: 2;
+  grid-row: 2;
+
+  position: sticky;
+  top: 1rem;
+}
+
+.home-details {
+  grid-column: 3;
+  grid-row: 2;
+
+  margin-right: 60px;
 }
 
 /* =========================
@@ -711,13 +738,32 @@ const tab =
    Responsive
 ========================= */
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .home-content {
-    grid-template-columns: 1fr;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto 1fr;
   }
 
-  .home-right {
+  .home-left {
+    grid-row: 1 / span 3;
+  }
+
+  .home-alerts {
+    grid-column: 2;
+    grid-row: 1;
+
     position: static;
+  }
+
+  .home-tabs {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .home-details {
+    grid-column: 2;
+    grid-row: 3;
+
     margin-right: 0;
   }
 }
