@@ -244,6 +244,9 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   vins en stock seulement, liste dans l'info-bulle ; simple filtre de la PWA sur `wine/cellar.json`
   (`useWinesToDrink`), un vin sans année n'y figure jamais. Clic : Wine cellar avec `?view=toDrink` (en stock, sans
   filtre, tri « Drink before »).
+  Puis ligne « Value » : valeur de marché des vins en stock (bouteilles × `priceChf`), prix d'achat et plus-value
+  dans l'indication, détail par couleur dans l'info-bulle ; somme faite par la PWA (`useWinesToDrink`, choix de
+  Michel), clic vers Wine cellar.
 - Page Off budget (`OffBudgetView.vue`, route `/off-budget`, niveau 2, ouverte par l'accueil seulement, rattachée à
   Follow-up par `related`) : section `offBudget` de `homeIndicators.json`, aucun calcul ; année au choix parmi les
   trois dernières (`offBudget.years`, contrat 1.5, choix de Michel ; données d'avant 2026 incomplètes). Anneau

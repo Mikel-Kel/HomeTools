@@ -88,7 +88,10 @@ import { formatDate } from "@/utils/dateFormat";
    prochaine (12 mois, dates à l'année), d'après l'année
    « Drink before » des vins en stock (useWinesToDrink), liste
    dans l'info-bulle ; ouvre Wine cellar trié par « Drink
-   before ».
+   before ». Puis « Value » : valeur de marché des vins en
+   stock, prix d'achat et plus-value dans l'indication, détail
+   par couleur dans l'info-bulle (somme de la PWA,
+   useWinesToDrink) ; ouvre Wine cellar.
 
    Montant estimé (facture pas encore classée, prochaine
    facture) ou solde sans relevé (report ou aucun) : en
@@ -508,7 +511,51 @@ const {
   currentYear,
   toDrink: winesToDrink,
   nextYear: winesNextYear,
+  valuation: cellarValue,
 } = useWinesToDrink();
+
+function signedAmount(
+  value: number
+): string {
+  return `${value >= 0 ? "+" : "−"}${formatAmount(Math.abs(value))}`;
+}
+
+const cellarValueHint =
+  computed(() =>
+    `cost ${formatAmount(cellarValue.value.purchaseChf)} · ` +
+    signedAmount(cellarValue.value.marketChf - cellarValue.value.purchaseChf)
+  );
+
+const cellarValueTitle =
+  computed(() => {
+    const value =
+      cellarValue.value;
+
+    return [
+      ...value.byColor.map(color =>
+        `${color.label}: ${color.bottles} bottle${color.bottles === 1 ? "" : "s"}, ` +
+        `${formatAmount(color.marketChf)} (cost ${formatAmount(color.purchaseChf)})`
+      ),
+      `Total: ${value.bottles} bottles, ${formatAmount(value.marketChf)}` +
+        ` (cost ${formatAmount(value.purchaseChf)})`,
+      ...(value.estimatedPurchaseChf
+        ? [`Estimated purchase prices: ${formatAmount(value.estimatedPurchaseChf)} of the cost.`]
+        : []),
+      ...(value.withoutMarket
+        ? [`${value.withoutMarket} wine${value.withoutMarket === 1 ? "" : "s"} without market value.`]
+        : []),
+      ...(value.withoutPurchase
+        ? [`${value.withoutPurchase} wine${value.withoutPurchase === 1 ? "" : "s"} without purchase price.`]
+        : []),
+      "Market value of the wines in stock. Click to open Wine cellar.",
+    ].join("\n");
+  });
+
+async function openCellar() {
+  await router.push({
+    name: "wineCellar",
+  });
+}
 
 function bottleCount(
   list: WineToDrink[]
@@ -1194,7 +1241,7 @@ const cardsTitle =
         Wine cellar
       </span>
 
-      <span>Bottles</span>
+      <span></span>
     </div>
 
     <div
@@ -1214,7 +1261,7 @@ const cardsTitle =
         class="indicator-amount"
         :class="{ 'due-overdue': lateWines > 0 }"
       >
-        {{ bottleCount(winesToDrink) }}
+        {{ bottleCount(winesToDrink) }} btl
       </span>
     </div>
 
@@ -1235,7 +1282,26 @@ const cardsTitle =
         class="indicator-amount"
         :class="{ 'due-soon': winesNextYear.length > 0 }"
       >
-        {{ bottleCount(winesNextYear) }}
+        {{ bottleCount(winesNextYear) }} btl
+      </span>
+    </div>
+
+    <div
+      v-if="cellarValue.bottles"
+      class="indicator-row indicator-grid indicator-link"
+      :title="cellarValueTitle"
+      @click="openCellar"
+    >
+      <span class="indicator-label">
+        Value
+
+        <span class="indicator-hint">
+          {{ cellarValueHint }}
+        </span>
+      </span>
+
+      <span class="indicator-amount">
+        CHF {{ formatAmount(cellarValue.marketChf) }}
       </span>
     </div>
   </div>

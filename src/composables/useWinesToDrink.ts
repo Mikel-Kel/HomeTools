@@ -21,11 +21,40 @@ import {
    Simple filtre de la PWA, rien côté Mac (choix de Michel).
    Un vin sans année n'apparaît jamais (ex. vins « témoins »
    gardés sans date). Fichier facultatif : sans lui, rien.
+
+   valuation : valorisation des vins en stock, bouteilles ×
+   prix par bouteille de leur taille, en valeur de marché
+   (priceChf) et en prix d'achat (purchasePriceChf), par
+   couleur ; vins sans prix comptés à part. Somme faite par
+   la PWA (choix de Michel), rien côté Mac.
 ========================= */
 
 export interface WineToDrink {
   wine: Wine;
   late: boolean;
+}
+
+export interface CellarValue {
+  label: string;
+  bottles: number;
+  marketChf: number;
+  purchaseChf: number;
+}
+
+export interface CellarValuation extends CellarValue {
+  byColor: CellarValue[];
+  estimatedPurchaseChf: number;
+  withoutMarket: number;
+  withoutPurchase: number;
+}
+
+function addWine(
+  value: CellarValue,
+  wine: Wine
+) {
+  value.bottles += wine.quantity;
+  value.marketChf += wine.quantity * (wine.priceChf ?? 0);
+  value.purchaseChf += wine.quantity * (wine.purchasePriceChf ?? 0);
 }
 
 export function useWinesToDrink() {
@@ -71,10 +100,61 @@ export function useWinesToDrink() {
         }))
     );
 
+  const valuation =
+    computed<CellarValuation>(() => {
+      const total: CellarValuation = {
+        label: "Total",
+        bottles: 0,
+        marketChf: 0,
+        purchaseChf: 0,
+        byColor: [],
+        estimatedPurchaseChf: 0,
+        withoutMarket: 0,
+        withoutPurchase: 0,
+      };
+
+      const colors =
+        new Map<string, CellarValue>();
+
+      for (const wine of cellar.data.value?.wines ?? []) {
+        if (wine.quantity <= 0) {
+          continue;
+        }
+
+        const label =
+          wine.color ?? "No colour";
+
+        if (!colors.has(label)) {
+          colors.set(label, { label, bottles: 0, marketChf: 0, purchaseChf: 0 });
+        }
+
+        addWine(total, wine);
+        addWine(colors.get(label)!, wine);
+
+        if (wine.purchasePriceEstimated && wine.purchasePriceChf !== null) {
+          total.estimatedPurchaseChf += wine.quantity * wine.purchasePriceChf;
+        }
+
+        if (wine.priceChf === null) {
+          total.withoutMarket += 1;
+        }
+
+        if (wine.purchasePriceChf === null) {
+          total.withoutPurchase += 1;
+        }
+      }
+
+      total.byColor =
+        [...colors.values()].sort((a, b) => b.marketChf - a.marketChf);
+
+      return total;
+    });
+
   return {
     loaded: computed(() => cellar.data.value !== null),
     currentYear,
     toDrink,
     nextYear,
+    valuation,
   };
 }
