@@ -8,7 +8,9 @@ import { isPWA } from "@/utils/deviceDetection";
 
    Par le proxy Tailscale : Aperçu ou disque sur le Mac
    serveur, magasin S3 archives ailleurs. Utilisée par
-   DocumentsArchiveView.vue (openDocument).
+   DocumentsArchiveView.vue (openDocument) ; l'aperçu de la
+   fiche de classement lit le PDF par loadArchiveDocumentUrl,
+   sans rien ouvrir hors de la page.
 ========================= */
 
 /*
@@ -144,6 +146,31 @@ async function fetchArchiveDocumentUrl(
     response,
     physicalName
   );
+}
+
+/*
+  PDF en URL blob: pour un aperçu dans la page (fiche de
+  classement) : même lecture que l'ouverture, jamais Aperçu ni
+  nouvel onglet. L'appelant libère l'URL (revokeObjectURL).
+*/
+export async function loadArchiveDocumentUrl(
+  physicalName: string
+): Promise<string> {
+  try {
+    return await fetchArchiveDocumentUrl(
+      physicalName
+    );
+
+  } catch (err) {
+    if (
+      err instanceof ProxyError &&
+      (err.kind === "unreachable" || err.kind === "timeout")
+    ) {
+      throw new Error(SERVER_NOT_ANSWERING);
+    }
+
+    throw err;
+  }
 }
 
 async function toPdfObjectUrl(

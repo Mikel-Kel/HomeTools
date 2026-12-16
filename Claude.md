@@ -163,6 +163,11 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
     (`useArchiveSuggestions`, historique déjà chargé par dossier et partie, périodes en jetons relatifs à la date du
     document par `src/services/archive/archiveTemplates.ts`, propres à la PWA, ni stockés ni échangés), pastilles
     `ArchiveSuggestions.vue`.
+    Aperçu du PDF à gauche de la fiche (choix de Michel du 2026-12-16), dans le lecteur du navigateur : lu par
+    `loadArchiveDocumentUrl` (`archiveDocumentOpen.ts`, même lecture que l'ouverture), jamais Aperçu ni nouvel
+    onglet, donc sans changement de fenêtre ; panneau masqué à chaque ouverture de la fiche (choix de Michel),
+    affiché par le bouton 📄 ou la barre d'espace (hors saisie), PDF lu seulement alors.
+    Sur iPad, Safari peut n'afficher que la première page dans le cadre.
   - Documents de « A Classer » seulement, pré-remplissage (jamais d'une saisie de Michel) : relation tirée de
     l'IBAN du créancier de la QR-facture (alias `IBAN <iban>` d'une seule partie), puis de son nom, puis du nom de
     fichier libre (`archivePartyMatch.ts`, libellés et alias), dossier Bills

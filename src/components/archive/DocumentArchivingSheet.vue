@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from "vue"
+import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue"
 
 import { useAppBootstrap } from "@/composables/useAppBootstrap"
 const { loadSettings } = useAppBootstrap()
@@ -18,6 +18,7 @@ import { confirmDialog } from "@/services/dialog/appDialog"
 import ArchiveSuggestions from "@/components/archive/ArchiveSuggestions.vue"
 import { matchPartiesInText, matchPartyByIban } from "@/services/archive/archivePartyMatch"
 import { TO_FILE_FOLDER, type ArchiveQrBill } from "@/contracts/archive"
+import { loadArchiveDocumentUrl } from "@/services/archive/archiveDocumentOpen"
 import type {
   ArchiveSuggestionSource,
   ArchiveSuggestionTarget
@@ -638,6 +639,139 @@ function closeRelationDropdown() {
 }
 
 /* =========================
+   Aperçu du document
+
+   PDF affiché à gauche de la fiche par le lecteur du
+   navigateur (choix de Michel) : lu par le proxy comme à
+   l'ouverture (loadArchiveDocumentUrl), sans Aperçu ni nouvel
+   onglet, donc sans changement de fenêtre. Panneau masqué à
+   chaque ouverture de la fiche et pour chaque document (choix
+   de Michel) ; PDF lu seulement quand on l'affiche.
+========================= */
+const previewShown = ref(false)
+const previewUrl = ref<string | null>(null)
+const previewError = ref<string | null>(null)
+const previewLoading = ref(false)
+
+/* Dernière demande : une réponse arrivée après un changement de document est ignorée. */
+let previewRequest = 0
+
+function releasePreview() {
+  if (previewUrl.value) {
+    URL.revokeObjectURL(previewUrl.value)
+  }
+  previewUrl.value = null
+}
+
+async function loadPreview() {
+  const physicalName = props.doc.physicalName ?? ""
+  const request = ++previewRequest
+
+  releasePreview()
+  previewError.value = null
+
+  if (!physicalName) {
+    previewError.value = "This document has no file."
+    return
+  }
+
+  previewLoading.value = true
+
+  try {
+    const url = await loadArchiveDocumentUrl(physicalName)
+
+    if (request !== previewRequest) {
+      URL.revokeObjectURL(url)
+      return
+    }
+
+    previewUrl.value = url
+  } catch (err) {
+    if (request === previewRequest) {
+      previewError.value = err instanceof Error ? err.message : String(err)
+    }
+  } finally {
+    if (request === previewRequest) {
+      previewLoading.value = false
+    }
+  }
+}
+
+/* Page entière à la largeur du panneau (lecteur de Chrome). */
+const previewSrc = computed(() =>
+  previewUrl.value ? `${previewUrl.value}#view=FitH` : null
+)
+
+/*
+  Autre document : l'aperçu précédent est abandonné et le
+  panneau masqué. Panneau visible sans aperçu : chargement.
+*/
+watch(
+  [() => props.doc.physicalName, previewShown],
+  ([name, shown], previous) => {
+    if (previous && name !== previous[0]) {
+      previewRequest++
+      previewLoading.value = false
+      previewError.value = null
+      releasePreview()
+      previewShown.value = false
+      return
+    }
+
+    if (shown && !previewUrl.value && !previewLoading.value && !previewError.value) {
+      loadPreview()
+    }
+  },
+  { immediate: true }
+)
+
+/*
+  Barre d'espace : affiche ou masque l'aperçu, comme le coup
+  d'œil du Finder (choix de Michel). Sans effet pendant une
+  saisie ou sur un bouton, où l'espace garde son rôle ; dans
+  le PDF (focus dans le cadre), l'espace fait défiler.
+*/
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return (
+    target.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName)
+  )
+}
+
+function onPreviewKey(event: KeyboardEvent) {
+  if (
+    event.code !== "Space" ||
+    event.repeat ||
+    event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
+    isTypingTarget(event.target)
+  ) {
+    return
+  }
+
+  event.preventDefault()
+  previewShown.value = !previewShown.value
+}
+
+/*
+  Focus sur la fiche à son ouverture : la barre d'espace agit
+  tout de suite, sans clic (le focus restait sur l'élément
+  cliqué dans la liste).
+*/
+const sheetEl = ref<HTMLElement | null>(null)
+
+onMounted(() => {
+  window.addEventListener("keydown", onPreviewKey)
+  sheetEl.value?.focus({ preventScroll: true })
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onPreviewKey)
+  previewRequest++
+  releasePreview()
+})
+
+/* =========================
    Lifecycle
 ========================= */
 onMounted(async () => {
@@ -681,7 +815,29 @@ async function onDelete() {
 
 <template>
 <div class="overlay" @click="emit('close')"></div>
-<div class="sheet">
+<div
+  ref="sheetEl"
+  class="sheet"
+  :class="{ 'with-preview': previewShown }"
+  tabindex="-1"
+>
+  <!-- Aperçu -->
+  <section v-if="previewShown" class="preview-pane">
+    <iframe
+      v-if="previewSrc"
+      :src="previewSrc"
+      class="preview-frame"
+      title="Document preview"
+    ></iframe>
+    <div v-else-if="previewError" class="preview-message error">
+      {{ previewError }}
+      <button class="btn" @click="loadPreview">Retry</button>
+    </div>
+    <div v-else class="preview-message">
+      Loading document…
+    </div>
+  </section>
+  <div class="sheet-form">
   <!-- Header -->
   <header class="sheet-header">
     <div class="sheet-title-block">
@@ -696,9 +852,20 @@ async function onDelete() {
       </div>
     </div>
 
-    <button class="close-btn" @click="emit('close')" aria-label="Close">
-      ✕
-    </button>
+    <div class="header-actions">
+      <button
+        class="preview-toggle"
+        :class="{ active: previewShown }"
+        :title="previewShown ? 'Hide document (Space)' : 'Show document (Space)'"
+        :aria-pressed="previewShown"
+        @click="previewShown = !previewShown"
+      >
+        📄
+      </button>
+      <button class="close-btn" @click="emit('close')" aria-label="Close">
+        ✕
+      </button>
+    </div>
   </header>
   <!-- Folder -->
   <div class="row folder-row">
@@ -868,6 +1035,7 @@ async function onDelete() {
       Save
     </button>
   </div>
+  </div>
   <!-- Tooltips -->
   </div>
   <div
@@ -905,6 +1073,94 @@ padding: 22px;
 border-radius: 14px;
 box-shadow: var(--shadow-lg);
 z-index: 1000;
+}
+
+/*
+  Avec l'aperçu : la fiche occupe presque tout l'écran, PDF à
+  gauche, formulaire à droite (défilant s'il est trop haut).
+*/
+.sheet:focus {
+outline: none;
+}
+
+.sheet.with-preview {
+display: grid;
+grid-template-columns: minmax(0, 1fr) 560px;
+gap: 22px;
+width: 96vw;
+max-width: 1600px;
+height: 92vh;
+}
+
+.sheet.with-preview .sheet-form {
+min-height: 0;
+overflow-y: auto;
+padding-right: 4px;
+}
+
+.preview-pane {
+display: flex;
+min-height: 0;
+border: 1px solid var(--border, #ddd);
+border-radius: 10px;
+overflow: hidden;
+background: var(--bg-soft);
+}
+
+.preview-frame {
+flex: 1;
+width: 100%;
+height: 100%;
+border: none;
+}
+
+.preview-message {
+margin: auto;
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 12px;
+padding: 20px;
+text-align: center;
+color: var(--text-muted);
+}
+
+.preview-message.error {
+color: var(--negative);
+}
+
+/* iPad en portrait : PDF au-dessus du formulaire. */
+@media (max-width: 1000px) {
+  .sheet.with-preview {
+    grid-template-columns: 1fr;
+    grid-template-rows: 45% minmax(0, 1fr);
+  }
+}
+
+.header-actions {
+display: flex;
+align-items: center;
+gap: 6px;
+}
+
+.preview-toggle {
+border: none;
+background: transparent;
+font-size: 1.2rem;
+line-height: 1;
+cursor: pointer;
+padding: 4px 6px;
+border-radius: 6px;
+opacity: 0.5;
+}
+
+.preview-toggle.active {
+opacity: 1;
+background: var(--primary-soft);
+}
+
+.preview-toggle:hover {
+opacity: 1;
 }
 
 .sheet-icon {
