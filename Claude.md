@@ -301,6 +301,11 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   Prix (W8, 2026-12-14) : `priceChf` = valeur de marché (« Market value »), `purchasePriceChf` = prix d'achat TVA
   comprise, `purchasePriceEstimated` = estimé sans facture (en italique dans la fiche) ; les deux toujours envoyés
   dans `WINE_SAVED` (clé absente = inchangé côté Mac).
+  Note des critiques (W9, 2026-12-16) : `ratingSource` et `rating`, textes, tous deux ou aucun (« 96 », « 94+ »,
+  « 88-90 », « ★★ Coup de cœur »), toujours envoyés dans `WINE_SAVED` ; sources proposées `WINE_RATING_SOURCES`
+  (Wine Advocate d'abord, puis les sources déjà employées), toute autre acceptée ; ligne « Rating » de la fiche,
+  colonne « Rating » de la liste (source en initiales, nom complet en info-bulle). Une seule note par vin : la plus
+  récente de Wine Advocate, sinon une autre source (choix de Michel).
 
 - Saisie des dépenses depuis l'iPhone (app séparée `../iHomeTools`, capacité `mobileExpense`, contrat multi-environnements
   1.8.0, `owner` de l'appareil lu par `readWhoami`, même code que dans iHomeTools) :

@@ -252,6 +252,11 @@ const fields =
         props.wine.purchasePriceEstimated &&
         props.wine.purchasePriceChf !== null,
     },
+    {
+      label: "Rating",
+      value: props.wine.rating ? `${props.wine.rating} (${props.wine.ratingSource})` : "",
+      estimated: false,
+    },
     { label: "Purchased", value: formatDate(props.wine.purchasedAt), estimated: false },
     { label: "Hold until", value: props.wine.holdUntil?.toString() ?? "", estimated: false },
   ]);

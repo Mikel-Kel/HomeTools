@@ -40,6 +40,8 @@ import {
                     "priceChf": 100.0, "favorite": false,
                     "purchasePriceChf": 60.0,
                     "purchasePriceEstimated": false,
+                    "ratingSource": "Wine Advocate",
+                    "rating": "94+",
                     "drinkBefore": 2010, "holdUntil": null,
                     "purchasedAt": null, "comments": "…",
                     "photo": "wine/Etiquettes/w12.jpg",
@@ -71,6 +73,26 @@ export const WINE_COLORS = [
   "Sparkling",
   "Dessert",
 ] as const;
+
+/*
+  Sources de note proposées par la PWA (W9), dans l'ordre de
+  préférence (choix de Michel : Wine Advocate d'abord) ; le
+  Mac accepte toute source.
+*/
+export const WINE_RATING_SOURCES = [
+  "Wine Advocate",
+  "Vinous",
+  "Wine Spectator",
+  "James Suckling",
+  "Decanter",
+  "Falstaff",
+  "Guide Hachette",
+  "Gambero Rosso",
+] as const;
+
+/* Longueurs maximales de la note et de sa source (W9). */
+export const WINE_RATING_MAX_LENGTH = 30;
+export const WINE_RATING_SOURCE_MAX_LENGTH = 40;
 
 /* Meuble nommé, étages facultatifs (1 en haut). */
 export interface WineLocation {
@@ -124,6 +146,9 @@ export interface Wine {
   purchasePriceChf: number | null;
   /* Prix d'achat estimé, sans facture (W8). */
   purchasePriceEstimated: boolean;
+  /* Note d'un critique, telle que publiée, et sa source (W9) : toutes deux ou aucune. */
+  ratingSource: string | null;
+  rating: string | null;
   favorite: boolean;
   drinkBefore: number | null;
   holdUntil: number | null;
@@ -180,6 +205,22 @@ function asNullableText(
   return asString(value).trim()
     ? asString(value)
     : null;
+}
+
+/* Note (W9) : source et note toutes deux renseignées, sinon aucune. */
+function readRating(
+  source: unknown,
+  rating: unknown
+): { ratingSource: string | null; rating: string | null } {
+  const ratingSource =
+    asNullableText(source);
+
+  const value =
+    asNullableText(rating);
+
+  return ratingSource && value
+    ? { ratingSource, rating: value }
+    : { ratingSource: null, rating: null };
 }
 
 /* Nombre facultatif : absent ou invalide = null. */
@@ -290,6 +331,7 @@ function readWine(
     priceChf: asNullableNumber(wine.priceChf),
     purchasePriceChf: asNullableNumber(wine.purchasePriceChf),
     purchasePriceEstimated: wine.purchasePriceEstimated === true,
+    ...readRating(wine.ratingSource, wine.rating),
     favorite: wine.favorite === true,
     drinkBefore: asNullableNumber(wine.drinkBefore),
     holdUntil: asNullableNumber(wine.holdUntil),
@@ -368,7 +410,7 @@ export type WineEventType =
   WINE_SAVED, version 2 : payload { wineId, name, vintage,
   country, region, color, winery, bottleSizeId, locationId,
   locationLevel, priceChf, purchasePriceChf,
-  purchasePriceEstimated, favorite, drinkBefore, holdUntil,
+  purchasePriceEstimated, ratingSource, rating, favorite, drinkBefore, holdUntil,
   purchasedAt, comments, quantity, photo?, source }.
   wineId null : création, quantity = stock initial ;
   modification : tous les champs remplacés, quantity ignoré.
@@ -390,6 +432,11 @@ export type WineEventType =
   effet sans prix) ; toujours envoyés (une clé absente
   laisserait le prix d'achat inchangé). Refus : montant
   négatif.
+
+  ratingSource et rating (W9) : note d'un critique et sa
+  publication, textes de 40 et 30 caractères au plus, tous
+  deux ou aucun ; toujours envoyés (une clé ratingSource
+  absente laisserait la note inchangée).
 
   photo (facultatif, W7) : { copyFrom: <WineID> } (héritage,
   copie de la photo de ce vin) ou { image } (nouvelle image,
@@ -426,6 +473,8 @@ export interface WineSave {
   priceChf: number | null;
   purchasePriceChf: number | null;
   purchasePriceEstimated: boolean;
+  ratingSource: string | null;
+  rating: string | null;
   favorite: boolean;
   drinkBefore: number | null;
   holdUntil: number | null;

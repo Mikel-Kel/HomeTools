@@ -15,6 +15,9 @@ import {
   WINE_COLORS,
   WINE_COUNTRY_MAX_LENGTH,
   WINE_NAME_MAX_LENGTH,
+  WINE_RATING_MAX_LENGTH,
+  WINE_RATING_SOURCE_MAX_LENGTH,
+  WINE_RATING_SOURCES,
   WINE_REGION_MAX_LENGTH,
   WINE_WINERY_MAX_LENGTH,
   WINE_YEAR_MAX,
@@ -128,6 +131,8 @@ const locationId = ref<number | null>(props.wine?.locationId ?? null);
 const price = ref(text(props.wine?.priceChf));
 const purchasePrice = ref(text(props.wine?.purchasePriceChf));
 const purchasePriceEstimated = ref(props.wine?.purchasePriceEstimated ?? false);
+const ratingSource = ref(props.wine?.ratingSource ?? "");
+const rating = ref(props.wine?.rating ?? "");
 const favorite = ref(props.wine?.favorite ?? false);
 const drinkBefore = ref(text(props.wine?.drinkBefore));
 const holdUntil = ref(text(props.wine?.holdUntil));
@@ -425,6 +430,21 @@ function lengthError(
     : "";
 }
 
+/*
+  Sources de note (W9) : la liste de la PWA, puis les autres
+  sources déjà employées dans la cave.
+*/
+const ratingSourceSuggestions =
+  computed(() => [
+    ...new Set([
+      ...WINE_RATING_SOURCES,
+      ...props.cellar.wines
+        .map(wine => wine.ratingSource)
+        .filter((source): source is string => source !== null)
+        .sort((a, b) => a.localeCompare(b)),
+    ]),
+  ]);
+
 const errors =
   computed(() =>
     [
@@ -439,6 +459,11 @@ const errors =
         : "",
       Number.isNaN(parsePrice(purchasePrice.value))
         ? "Purchase price: a positive amount (up to 2 decimals)."
+        : "",
+      lengthError("Rating source", ratingSource.value, WINE_RATING_SOURCE_MAX_LENGTH),
+      lengthError("Rating", rating.value, WINE_RATING_MAX_LENGTH),
+      Boolean(ratingSource.value.trim()) !== Boolean(rating.value.trim())
+        ? "Rating: enter both the rating and its source."
         : "",
       yearError("Drink before", drinkBefore.value),
       yearError("Hold until", holdUntil.value),
@@ -520,6 +545,8 @@ const payload =
     purchasePriceChf: parsePrice(purchasePrice.value),
     purchasePriceEstimated:
       purchasePrice.value.trim() !== "" && purchasePriceEstimated.value,
+    ratingSource: optionalText(ratingSource.value),
+    rating: optionalText(rating.value),
     favorite: favorite.value,
     drinkBefore: parseYear(drinkBefore.value),
     holdUntil: parseYear(holdUntil.value),
@@ -833,6 +860,29 @@ onBeforeUnmount(() => {
           :disabled="!purchasePrice.trim()"
         />
         Estimated purchase price
+      </label>
+
+      <label class="field">
+        <span class="field-label">Rating source</span>
+
+        <SuggestInput
+          v-model="ratingSource"
+          :suggestions="ratingSourceSuggestions"
+          :maxlength="WINE_RATING_SOURCE_MAX_LENGTH"
+          placeholder="Wine Advocate"
+        />
+      </label>
+
+      <label class="field">
+        <span class="field-label">Rating</span>
+
+        <input
+          v-model="rating"
+          type="text"
+          :maxlength="WINE_RATING_MAX_LENGTH"
+          autocomplete="off"
+          placeholder="94+"
+        />
       </label>
 
       <label class="field">

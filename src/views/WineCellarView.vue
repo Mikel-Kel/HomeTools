@@ -473,6 +473,19 @@ const sortedWines =
 ========================= */
 
 /* En stock, à boire avant une année déjà passée. */
+/*
+  Source de la note en abrégé dans la liste (W9), nom complet
+  en info-bulle : initiales des mots (Wine Advocate → WA).
+*/
+function ratingSourceTag(
+  source: string
+): string {
+  return source
+    .split(/\s+/)
+    .map(word => word.charAt(0).toUpperCase())
+    .join("");
+}
+
 function isPastDrinkBefore(
   wine: Wine
 ): boolean {
@@ -690,10 +703,10 @@ function plural(
               <th class="col-photo"></th>
               <th>Name</th>
               <th class="col-number">Vintage</th>
-              <th>Winery</th>
               <th>Region</th>
               <th>Color</th>
               <th>Location</th>
+              <th class="col-rating">Rating</th>
               <th class="col-number">Drink before</th>
               <th class="col-quantity">Qty</th>
             </tr>
@@ -742,7 +755,6 @@ function plural(
                 </StatusPill>
               </td>
               <td class="col-number">{{ wine.vintage ?? "" }}</td>
-              <td class="soft">{{ wine.winery ?? "" }}</td>
 
               <td>
                 {{ wine.region ?? "" }}
@@ -757,6 +769,20 @@ function plural(
 
               <td>{{ wine.color ?? "" }}</td>
               <td class="soft">{{ wine.locationLabel ?? "" }}</td>
+
+              <td
+                class="col-rating"
+                :title="wine.ratingSource ?? undefined"
+              >
+                {{ wine.rating ?? "" }}
+
+                <span
+                  v-if="wine.ratingSource"
+                  class="rating-source"
+                >
+                  {{ ratingSourceTag(wine.ratingSource) }}
+                </span>
+              </td>
 
               <td
                 class="col-number"
@@ -1061,6 +1087,17 @@ function plural(
   color: var(--text-soft);
   font-size: var(--font-size-xs);
   font-weight: 400;
+}
+
+.col-rating {
+  white-space: nowrap;
+}
+
+.rating-source {
+  margin-left: 4px;
+
+  color: var(--text-soft);
+  font-size: var(--font-size-xs);
 }
 
 .country {
