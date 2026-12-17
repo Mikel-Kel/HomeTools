@@ -9,6 +9,7 @@ import {
   useRouter,
 } from "vue-router";
 
+import AppIcon from "@/components/AppIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import PortfolioPie from "@/components/portfolio/PortfolioPie.vue";
 import PositionDetail from "@/components/portfolio/PositionDetail.vue";
@@ -31,6 +32,12 @@ import {
   type PortfolioPosition,
   type PortfolioWarning,
 } from "@/contracts/portfolio";
+
+import {
+  readTracker,
+  TRACKER_FILE,
+  TRACKER_FOLDER,
+} from "@/contracts/tracker";
 
 import {
   formatAmount,
@@ -61,6 +68,8 @@ import {
    du titre de cet ISIN, puis est retiré de l'adresse.
 
    Onglet Transactions : journal (TransactionsPanel).
+   Icône Tracker de l'en-tête (page TrackerView) : seulement si
+   tracker/tracker.json existe et contient au moins un plan.
    Titres : section « Portfolio » de Master data, à créer
    avant la première transaction.
 ========================= */
@@ -91,6 +100,26 @@ const portfolio =
   computed(() =>
     portfolioFile.data.value
   );
+
+/* Plans suivis par le tracker : fichier facultatif. */
+const trackerFile =
+  useRemoteJson({
+    folder: TRACKER_FOLDER,
+    file: TRACKER_FILE,
+    read: readTracker,
+    optional: true,
+  });
+
+const hasTracker =
+  computed(() =>
+    (trackerFile.data.value?.plans.length ?? 0) > 0
+  );
+
+async function openTracker() {
+  await router.push({
+    name: "tracker",
+  });
+}
 
 const isEmpty =
   computed(() => {
@@ -411,7 +440,20 @@ function warningText(
     title="Portfolio"
     icon="portfolio"
     :back="detailShown ? closeDetail : undefined"
-  />
+  >
+    <template
+      v-if="hasTracker"
+      #actions
+    >
+      <AppIcon
+        name="indicators"
+        :size="32"
+        class="header-icon"
+        title="Tracker"
+        @click="openTracker"
+      />
+    </template>
+  </PageHeader>
 
   <div
     v-if="portfolioFile.error.value"
@@ -738,6 +780,10 @@ function warningText(
 </template>
 
 <style scoped>
+.header-icon {
+  cursor: pointer;
+}
+
 .portfolio-view {
   display: flex;
   flex-direction: column;

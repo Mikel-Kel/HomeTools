@@ -362,6 +362,15 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   flèche de l'en-tête, prop `back` de `PageHeader` ; ouvert depuis un titre des marchés de l'accueil par `?isin=`) : effet
   cours + effet change = P&L latent, courbe de `market-history.json` avec repères `markers` de `LineChart` (entrées et
   sorties à `adjustedPrice`).
+- Tracker (`TrackerView.vue`, route `/tracker`, niveau 2, capacité `portfolio`, rattachée à Portfolio par `related`) :
+  plans de placement sans ISIN reconstitués par le Mac (premier plan : Generali 223 « Multi Index 100 »). Contrat
+  `../Backend/docs/tracker-contract.md` (export `tracker/tracker.json` en version 1, § 7 ; lecteur
+  `src/contracts/tracker.ts`, version plus récente tolérée). Lecture seule, aucun événement ; ouverte par l'icône de
+  l'en-tête de Portfolio, montrée seulement si le fichier contient un plan (choix de Michel). Par plan : valeur
+  (base 100), dates, avertissements, courbe et période choisie (gardée en session ; périodes sans début absentes du
+  choix), rendements par période, contribution des fonds (frais en dernier, total = rendement de la période),
+  comparaison avec les fiches (écart signalé au-delà de ±1 point), rendements annuels, composition et historique.
+  Seul calcul : les niveaux des fiches (base 100 au lancement) ramenés sur le modèle à la première fiche de la période.
 
 - Ledger (vue comptable, `LedgerView.vue`, route `/ledger`, niveau 2) : accessible seulement par l'icône de l'en-tête de
   Spending, hors de `navigation.ts`. Contrat `../Backend/docs/ledger-contract.md` en version 2 seulement (lecteur
@@ -419,6 +428,9 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   (réel + non confirmé), affiché « N left » ou « N over » ; vert sous (100 − p) % du budget, orange de (100 − p) % à
   100 %, rouge au-delà ; aucune couleur sans budget. `p` = `followUp.warningPercent` d'`AppParameters.json` (10 par
   défaut ou si invalide). Seule soustraction admise : le delta d'une ligne, jamais de total.
+- Accès au Tracker (choix de Michel du 2026-12-17) : l'icône de l'en-tête de Portfolio reste l'accès provisoire.
+  Quand le contrat Generali sera un titre du portefeuille (prévu en janvier 2027), la page lui sera rattachée
+  (par exemple depuis le détail de sa position) ; la manière reste à décider avec Michel à ce moment-là.
 - Changer `PROXY_API_KEY` (`proxy.env`) une fois tous les appareils passés à la version avec coffre : l'ancienne clé
   figure dans les bundles déjà publiés sur `gh-pages`.
 

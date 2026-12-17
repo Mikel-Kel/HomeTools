@@ -5,7 +5,7 @@
    barre de navigation des autres pages : une nouvelle page
    s'ajoute ici. Pages hors liste, ouvertes par une icône
    d'en-tête : Ledger (Spending) et Budget (Spending et
-   Follow-up), rattachées à une entrée par related. Une page liée à une capacité de
+   Follow-up), Tracker (Portfolio), rattachées à une entrée par related. Une page liée à une capacité de
    l'environnement n'apparaît qu'avec elle (la route est
    aussi refusée sans elle : meta.capability).
 ========================= */
@@ -45,7 +45,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   { path: "/spending", label: "Spending", icon: "creditcard", related: ["/allocation", "/ledger"] },
   { path: "/follow-up", label: "Follow-up", icon: "followup", related: ["/budget", "/reconciliation", "/off-budget"] },
   { path: "/documentsArchive", label: "Documents", icon: "bookshelf", capability: "documents" },
-  { path: "/portfolio", label: "Portfolio", icon: "portfolio", capability: "portfolio" },
+  { path: "/portfolio", label: "Portfolio", icon: "portfolio", capability: "portfolio", related: ["/tracker"] },
   { path: "/indicators", label: "Indicators", icon: "indicators", capability: "portfolio" },
   { path: "/wine-cellar", label: "Wine cellar", icon: "wine", capability: "wineCellar" },
   { path: "/master-data", label: "Master data", icon: "process", groupStart: true },

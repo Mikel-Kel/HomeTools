@@ -29,6 +29,7 @@ import IndicatorHistoryView from "../views/IndicatorHistoryView.vue";
 import MasterDataView from "../views/MasterDataView.vue";
 import WineCellarView from "../views/WineCellarView.vue";
 import PortfolioView from "../views/PortfolioView.vue";
+import TrackerView from "../views/TrackerView.vue";
 
 const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
@@ -131,6 +132,17 @@ const router = createRouter({
         capability: "portfolio",
         level: 1,
         title: "Portfolio",
+        requiresDrive: true,
+      },
+    },
+    {
+      path: "/tracker",
+      name: "tracker",
+      component: TrackerView,
+      meta: {
+        capability: "portfolio",
+        level: 2,
+        title: "Tracker",
         requiresDrive: true,
       },
     },
