@@ -6,7 +6,6 @@ import {
   watch,
 } from "vue";
 
-import ChipSelector from "@/components/ChipSelector.vue";
 import PillButton from "@/components/ui/PillButton.vue";
 import StatusPill from "@/components/ui/StatusPill.vue";
 
@@ -15,13 +14,29 @@ import {
 } from "@/composables/useRemoteJson";
 
 import {
+  usePersistentRef,
+} from "@/composables/usePersistentRef";
+
+import {
   HOUSEKEEPING_LOG_INDEX_FILE,
   HOUSEKEEPING_LOGS_FOLDER,
+  HOUSEKEEPING_STEPS_FILE,
+  HOUSEKEEPING_STEPS_FOLDER,
   housekeepingLogFile,
   readHousekeepingLog,
   readHousekeepingLogIndex,
+  readHousekeepingSteps,
   type HousekeepingLogLine,
 } from "@/contracts/housekeeping";
+
+import {
+  buildLogTree,
+  collapseRepeats,
+  isLogProblem,
+  type LogBlock,
+  type LogGroup,
+  type LogLeaf,
+} from "@/components/housekeeping/logTree";
 
 import {
   formatDate,
@@ -106,6 +121,22 @@ const runError =
   log.error;
 
 /*
+  Catalogue des étapes : libellés et groupes des étapes
+  d’une exécution. Absent : clés affichées telles quelles.
+*/
+const stepCatalogue =
+  useRemoteJson({
+    folder:
+      HOUSEKEEPING_STEPS_FOLDER,
+
+    file:
+      HOUSEKEEPING_STEPS_FILE,
+
+    read:
+      readHousekeepingSteps,
+  });
+
+/*
   Le jour consulté reste sélectionné tant qu’il existe ;
   à défaut, le plus récent.
 */
@@ -139,54 +170,219 @@ function handleDateChange(
 
   if (date) {
     selectedDate.value = date;
+    showDay();
   }
 }
 
 /* =========================
-   Filters
+   Tree
+
+   Trois niveaux (logTree.ts) : la journée (exécutions et
+   activité du jour), le contenu d’un bloc (étapes,
+   événements, services), puis les lignes.
 ========================= */
 
+const tree =
+  computed(() =>
+    buildLogTree(
+      currentRun.value?.lines ?? [],
+      stepCatalogue.data.value ?? []
+    )
+  );
+
 /*
-  Niveaux choisis par les pastilles ERR / WARN, cumulables ;
-  aucun : toutes les lignes.
+  Niveau consulté, gardé en session. Un bloc ou une feuille
+  disparus (autre jour) ramènent au niveau supérieur.
 */
-type LevelFilter =
-  | "error"
-  | "warning";
+const blockId =
+  usePersistentRef<string | null>("housekeeping.logs.block", null);
 
-const levelFilter =
-  ref<LevelFilter[]>([]);
+const leafId =
+  usePersistentRef<string | null>("housekeeping.logs.leaf", null);
 
-function isLevelSelected(
-  level: LevelFilter
-): boolean {
-  return levelFilter.value.includes(level);
+const currentBlock =
+  computed<LogBlock | null>(() => {
+    const blocks =
+      tree.value.blocks;
+
+    /* Journal sans contexte : un seul bloc, ouvert d’emblée. */
+    if (blocks[0]?.kind === "legacy") {
+      return blocks[0];
+    }
+
+    return blocks.find(
+      block =>
+        block.id === blockId.value
+    ) ?? null;
+  });
+
+function blockLeaves(
+  block: LogBlock
+): LogLeaf[] {
+  return [
+    ...block.groups.flatMap(group => group.leaves),
+    ...block.skipped,
+  ];
 }
 
-function toggleLevel(
-  level: LevelFilter
+const currentLeaf =
+  computed<LogLeaf | null>(() => {
+    const block =
+      currentBlock.value;
+
+    if (!block) {
+      return null;
+    }
+
+    if (block.flat) {
+      return block.flat;
+    }
+
+    return blockLeaves(block).find(
+      leaf =>
+        leaf.id === leafId.value
+    ) ?? null;
+  });
+
+function showDay() {
+  blockId.value = null;
+  leafId.value = null;
+  currentProblem.value = -1;
+}
+
+function showBlock(
+  block: LogBlock
 ) {
-  levelFilter.value =
-    isLevelSelected(level)
-      ? levelFilter.value.filter(item => item !== level)
-      : [...levelFilter.value, level];
+  blockId.value = block.id;
+  leafId.value = null;
+  currentProblem.value = -1;
 }
 
-const jobFilter =
+function showLeaf(
+  leaf: LogLeaf
+) {
+  leafId.value = leaf.id;
+  currentProblem.value = -1;
+}
+
+/* =========================
+   Level 1: day
+========================= */
+
+function blockContent(
+  block: LogBlock
+): string {
+  const leaves =
+    block.groups.flatMap(
+      group => group.leaves
+    );
+
+  if (block.kind === "day") {
+    const services =
+      block.groups.find(
+        group => group.id === "Services"
+      )?.leaves.length ?? 0;
+
+    const events =
+      leaves.length - services;
+
+    return [
+      events ? `${events} event${events > 1 ? "s" : ""}` : "",
+      services ? `${services} service${services > 1 ? "s" : ""}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+
+  return `${leaves.length} step${leaves.length > 1 ? "s" : ""}`;
+}
+
+function timeRange(
+  start: string | null,
+  end: string | null
+): string {
+  if (!start) {
+    return "";
+  }
+
+  const from =
+    start.slice(0, 5);
+
+  const to =
+    end?.slice(0, 5) ?? from;
+
+  return from === to
+    ? from
+    : `${from} → ${to}`;
+}
+
+/* =========================
+   Level 2: groups
+
+   Un groupe avec un problème, ou seul dans son bloc, est
+   ouvert ; les autres sont repliés. Un clic inverse l’état
+   par défaut, jusqu’au changement de bloc.
+========================= */
+
+const toggledGroups =
   ref<string[]>([]);
 
+watch(
+  () => currentBlock.value?.id,
+
+  () => {
+    toggledGroups.value = [];
+  }
+);
+
+function isGroupOpen(
+  group: LogGroup
+): boolean {
+  const openByDefault =
+    group.health !== "ok" ||
+    (currentBlock.value?.groups.length ?? 0) <= 1;
+
+  return toggledGroups.value.includes(group.id)
+    ? !openByDefault
+    : openByDefault;
+}
+
+function toggleGroup(
+  group: LogGroup
+) {
+  toggledGroups.value =
+    toggledGroups.value.includes(group.id)
+      ? toggledGroups.value.filter(id => id !== group.id)
+      : [...toggledGroups.value, group.id];
+}
+
+function problemCounts(
+  item: { errors: number; warnings: number }
+): string {
+  return [
+    item.errors ? `${item.errors} ERR` : "",
+    item.warnings ? `${item.warnings} WARN` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/* =========================
+   Level 3: lines
+========================= */
+
 const showInfo =
-  ref(false);
+  usePersistentRef("housekeeping.logs.showInfo", false);
 
 /*
   Lignes d’information, masquées par défaut : les lignes
-  INFO (écrites par le housekeeping, nuit et manuel) et les
-  lignes de routine de la journée (enchaînement des
-  événements et publications), sans intérêt quand tout va
-  bien. Les succès métier (imports, exports, synthèses du
-  housekeeping) et l’ouverture d’une exécution restent
-  affichés.
+  INFO (sauf l’ouverture d’une exécution) et les lignes de
+  routine de la journée (enchaînement des événements et
+  publications). Les succès métier restent affichés.
 */
+const RUN_START =
+  /^(Early morning|Manual) housekeeping started\b/;
+
 const ROUTINE_TEXT_PATTERNS = [
   /process completed$/,
   /^Event import (started|completed)$/,
@@ -197,30 +393,15 @@ const ROUTINE_TEXT_PATTERNS = [
   /^Pull completed\b/,
 ];
 
-function isProblem(
-  line: HousekeepingLogLine
-): boolean {
-  return (
-    line.level === "warning" ||
-    line.level === "error"
-  );
-}
-
 function isInfoEntry(
   line: HousekeepingLogLine
 ): boolean {
-  if (isProblem(line)) {
+  if (isLogProblem(line)) {
     return false;
   }
 
   if (line.level === "info") {
-    return !(
-      line.job === RUN_JOB &&
-      (
-        RUN_START.night.test(line.text) ||
-        RUN_START.manual.test(line.text)
-      )
-    );
+    return !RUN_START.test(line.text);
   }
 
   return ROUTINE_TEXT_PATTERNS.some(
@@ -229,332 +410,75 @@ function isInfoEntry(
   );
 }
 
-const allLines =
+const leafRows =
   computed(() =>
-    currentRun.value?.lines ?? []
+    collapseRepeats(
+      (currentLeaf.value?.entries ?? []).filter(
+        entry =>
+          showInfo.value ||
+          !isInfoEntry(entry.line)
+      )
+    )
   );
-
-/* =========================
-   Executions
-========================= */
-
-/*
-  Une exécution du housekeeping s’étend de sa ligne
-  d’ouverture à sa ligne de fin (job CLEAN-UP). Les jobs
-  déclenchés par les événements restent dans l’activité
-  de la journée, même pendant une exécution.
-*/
-const RUN_START = {
-  night: /^Early morning housekeeping started\b/,
-  manual: /^Manual housekeeping started\b/,
-};
-
-const RUN_END =
-  /^(Daily housekeeping completed|Manual housekeeping completed|Housekeeping completed with errors)\b/;
-
-const RUN_JOB = "CLEAN-UP";
-
-const EVENT_JOBS =
-  new Set([
-    "EVNT-MGT",
-    "S3-PULL",
-    "PUSH_ALL",
-    "CARD24",
-    "BANK-IMP",
-    "DWNL-DST",
-  ]);
-
-const DAY_ACTIVITY = "day";
-
-interface Execution {
-  id: string;
-  label: string;
-}
-
-const lineExecutions =
-  computed(() => {
-    const executions: Execution[] = [];
-    const lineRunIds: string[] = [];
-
-    let openRunId: string | null = null;
-
-    for (const line of allLines.value) {
-      if (line.job === RUN_JOB) {
-        const kind =
-          RUN_START.night.test(line.text)
-            ? "night"
-            : RUN_START.manual.test(line.text)
-              ? "manual"
-              : null;
-
-        if (kind) {
-          openRunId =
-            `${kind}-${executions.length}`;
-
-          executions.push({
-            id: openRunId,
-            label:
-              `${kind === "night" ? "Night" : "Manual"}` +
-              (line.time ? ` ${line.time.slice(0, 5)}` : ""),
-          });
-        }
-      }
-
-      lineRunIds.push(
-        openRunId &&
-        !EVENT_JOBS.has(line.job)
-          ? openRunId
-          : DAY_ACTIVITY
-      );
-
-      if (
-        line.job === RUN_JOB &&
-        RUN_END.test(line.text)
-      ) {
-        openRunId = null;
-      }
-    }
-
-    return {
-      executions,
-      lineRunIds,
-    };
-  });
-
-/*
-  all | identifiant d’exécution | day
-*/
-const runFilter =
-  ref<string>("all");
-
-const runItems =
-  computed(() => {
-    const items =
-      lineExecutions.value.executions.map(
-        execution => ({
-          id: execution.id,
-          label: execution.label,
-        })
-      );
-
-    if (
-      lineExecutions.value.lineRunIds.includes(
-        DAY_ACTIVITY
-      )
-    ) {
-      items.push({
-        id: DAY_ACTIVITY,
-        label: "Daytime activity",
-      });
-    }
-
-    return items;
-  });
-
-watch(
-  runItems,
-
-  items => {
-    if (
-      runFilter.value !== "all" &&
-      !items.some(
-        item =>
-          item.id ===
-          runFilter.value
-      )
-    ) {
-      runFilter.value = "all";
-    }
-  }
-);
-
-const levelCounts =
-  computed(() => ({
-    error:
-      allLines.value.filter(
-        line =>
-          line.level === "error"
-      ).length,
-
-    warning:
-      allLines.value.filter(
-        line =>
-          line.level === "warning"
-      ).length,
-  }));
-
-const jobItems =
-  computed(() => {
-    const counts =
-      new Map<string, number>();
-
-    for (const line of allLines.value) {
-      if (line.job) {
-        counts.set(
-          line.job,
-          (counts.get(line.job) ?? 0) + 1
-        );
-      }
-    }
-
-    return [...counts.entries()]
-      .sort(
-        (a, b) =>
-          b[1] - a[1] ||
-          a[0].localeCompare(b[0])
-      )
-      .map(
-        ([job]) => ({
-          id: job,
-          label: job,
-        })
-      );
-  });
-
-const visibleLines =
-  computed(() => {
-    const jobs =
-      new Set(jobFilter.value);
-
-    const runIds =
-      lineExecutions.value.lineRunIds;
-
-    return allLines.value.filter(
-      (line, index) => {
-        if (
-          runFilter.value !== "all" &&
-          runIds[index] !== runFilter.value
-        ) {
-          return false;
-        }
-
-        if (
-          levelFilter.value.length &&
-          !levelFilter.value.includes(
-            line.level as LevelFilter
-          )
-        ) {
-          return false;
-        }
-
-        if (
-          jobs.size &&
-          !jobs.has(line.job)
-        ) {
-          return false;
-        }
-
-        return !(
-          !showInfo.value &&
-          isInfoEntry(line)
-        );
-      }
-    );
-  });
-
-const filtersActive =
-  computed(() =>
-    levelFilter.value.length > 0 ||
-    runFilter.value !== "all" ||
-    jobFilter.value.length > 0 ||
-    showInfo.value
-  );
-
-function resetFilters() {
-  levelFilter.value = [];
-  runFilter.value = "all";
-  jobFilter.value = [];
-  showInfo.value = false;
-}
-
-/*
-  Un job absent du jour affiché n’est plus proposé : il
-  est retiré du filtre.
-*/
-watch(
-  jobItems,
-
-  items => {
-    const available =
-      new Set(
-        items.map(
-          item => item.id
-        )
-      );
-
-    jobFilter.value =
-      jobFilter.value.filter(
-        job =>
-          available.has(job)
-      );
-  }
-);
 
 /* =========================
    Problem navigation
+
+   Problèmes de toute la journée, dans l’ordre du journal :
+   chaque saut ouvre le bloc et la feuille de la ligne.
 ========================= */
 
 const linesContainer =
   ref<HTMLElement | null>(null);
 
-/*
-  Positions des problèmes parmi les lignes affichées.
-*/
-const problemPositions =
-  computed(() =>
-    visibleLines.value
-      .map(
-        (line, position) =>
-          isProblem(line)
-            ? position
-            : -1
-      )
-      .filter(
-        position =>
-          position >= 0
-      )
-  );
-
 const currentProblem =
   ref(-1);
 
 watch(
-  problemPositions,
+  () => tree.value.problems.length,
 
   () => {
     currentProblem.value = -1;
   }
 );
 
-const activeLinePosition =
+const activeIndex =
   computed(() =>
     currentProblem.value >= 0
-      ? problemPositions.value[
-          currentProblem.value
-        ]
+      ? tree.value.problems[currentProblem.value]?.index ?? -1
       : -1
   );
 
 async function goToProblem(
   step: 1 | -1
 ) {
+  const problems =
+    tree.value.problems;
+
   const count =
-    problemPositions.value.length;
+    problems.length;
 
   if (!count) {
     return;
   }
 
-  currentProblem.value =
+  const position =
     currentProblem.value < 0
       ? (step === 1 ? 0 : count - 1)
       : (currentProblem.value + step + count) % count;
+
+  const problem =
+    problems[position];
+
+  blockId.value = problem.blockId;
+  leafId.value = problem.leafId;
+  currentProblem.value = position;
 
   await nextTick();
 
   linesContainer.value
     ?.querySelector(
-      `[data-position="${activeLinePosition.value}"]`
+      `[data-index="${problem.index}"]`
     )
     ?.scrollIntoView({
       block: "center",
@@ -563,8 +487,20 @@ async function goToProblem(
 }
 
 /* =========================
-   Formatting
+   Reset
 ========================= */
+
+const resetAvailable =
+  computed(() =>
+    currentBlock.value !== null &&
+    currentBlock.value.kind !== "legacy" ||
+    showInfo.value
+  );
+
+function resetView() {
+  showDay();
+  showInfo.value = false;
+}
 </script>
 
 <template>
@@ -641,44 +577,58 @@ async function goToProblem(
           v-if="currentRun"
           class="level-counts"
         >
-          <button
-            type="button"
-            class="level-pill"
-            :class="{ selected: isLevelSelected('error') }"
-            :disabled="!levelCounts.error && !isLevelSelected('error')"
-            :aria-pressed="isLevelSelected('error')"
-            title="Show errors"
-            @click="toggleLevel('error')"
+          <StatusPill
+            tone="negative"
+            :class="{ faded: !tree.errors }"
           >
-            <StatusPill
-              tone="negative"
-              :class="{ faded: !levelCounts.error }"
-            >
-              {{ levelCounts.error }} ERR
-            </StatusPill>
-          </button>
+            {{ tree.errors }} ERR
+          </StatusPill>
 
-          <button
-            type="button"
-            class="level-pill"
-            :class="{ selected: isLevelSelected('warning') }"
-            :disabled="!levelCounts.warning && !isLevelSelected('warning')"
-            :aria-pressed="isLevelSelected('warning')"
-            title="Show warnings"
-            @click="toggleLevel('warning')"
+          <StatusPill
+            tone="warning"
+            :class="{ faded: !tree.warnings }"
           >
-            <StatusPill
-              tone="warning"
-              :class="{ faded: !levelCounts.warning }"
-            >
-              {{ levelCounts.warning }} WARN
-            </StatusPill>
-          </button>
+            {{ tree.warnings }} WARN
+          </StatusPill>
         </span>
 
+        <div
+          v-if="currentRun"
+          class="problem-nav"
+          :class="{ disabled: !tree.problems.length }"
+        >
+          <button
+            type="button"
+            class="nav-btn"
+            :disabled="!tree.problems.length"
+            title="Previous problem"
+            @click="goToProblem(-1)"
+          >
+            ◀
+          </button>
+
+          <span class="nav-position">
+            {{
+              tree.problems.length
+                ? `${currentProblem >= 0 ? currentProblem + 1 : "–"} / ${tree.problems.length}`
+                : "No problem"
+            }}
+          </span>
+
+          <button
+            type="button"
+            class="nav-btn"
+            :disabled="!tree.problems.length"
+            title="Next problem"
+            @click="goToProblem(1)"
+          >
+            ▶
+          </button>
+        </div>
+
         <PillButton
-          v-if="currentRun && filtersActive"
-          @click="resetFilters"
+          v-if="currentRun && resetAvailable"
+          @click="resetView"
         >
           Reset
         </PillButton>
@@ -699,10 +649,213 @@ async function goToProblem(
       </div>
 
       <template v-else-if="currentRun">
-        <!-- Filters -->
+        <!-- Breadcrumb -->
 
-        <div class="log-filters">
-          <div class="filter-row">
+        <nav
+          v-if="currentBlock && currentBlock.kind !== 'legacy'"
+          class="breadcrumb"
+        >
+          <button
+            type="button"
+            class="crumb"
+            @click="showDay"
+          >
+            {{ formatDate(currentRun.date, "text") }}
+          </button>
+
+          <span class="crumb-separator">›</span>
+
+          <button
+            type="button"
+            class="crumb"
+            :class="{ current: !currentLeaf }"
+            @click="showBlock(currentBlock)"
+          >
+            {{ currentBlock.label }}
+          </button>
+
+          <template v-if="currentLeaf">
+            <span class="crumb-separator">›</span>
+
+            <span class="crumb current">
+              {{ currentLeaf.label }}
+            </span>
+          </template>
+        </nav>
+
+        <!-- =========================
+             Level 1: day
+        ========================== -->
+
+        <div
+          v-if="!currentBlock"
+          class="block-list"
+        >
+          <button
+            v-for="block in tree.blocks"
+            :key="block.id"
+            type="button"
+            class="block-row"
+            @click="showBlock(block)"
+          >
+            <span
+              class="status-dot"
+              :class="block.health"
+            ></span>
+
+            <span class="block-label">
+              {{ block.label }}
+            </span>
+
+            <span class="block-time">
+              {{ timeRange(block.start, block.end) }}
+            </span>
+
+            <span class="block-content">
+              {{ blockContent(block) }}
+            </span>
+
+            <span
+              v-if="block.errors || block.warnings"
+              class="problem-count"
+              :class="block.health"
+            >
+              {{ problemCounts(block) }}
+            </span>
+
+            <span
+              v-if="block.firstProblem"
+              class="block-problem"
+              :class="block.health"
+              :title="block.firstProblem"
+            >
+              {{ block.firstProblem }}
+            </span>
+          </button>
+
+          <div
+            v-if="!tree.blocks.length"
+            class="state-message"
+          >
+            This day has no log lines.
+          </div>
+        </div>
+
+        <!-- =========================
+             Level 2: groups and leaves
+        ========================== -->
+
+        <div
+          v-else-if="!currentLeaf"
+          class="group-list"
+        >
+          <section
+            v-for="group in currentBlock.groups"
+            :key="group.id"
+            class="group"
+          >
+            <button
+              type="button"
+              class="group-header"
+              :aria-expanded="isGroupOpen(group)"
+              @click="toggleGroup(group)"
+            >
+              <span class="chevron">
+                {{ isGroupOpen(group) ? "▾" : "▸" }}
+              </span>
+
+              <span
+                class="status-dot"
+                :class="group.health"
+              ></span>
+
+              <span class="group-label">
+                {{ group.label }}
+              </span>
+
+              <span class="group-size">
+                {{ group.leaves.length }}
+              </span>
+            </button>
+
+            <div
+              v-if="isGroupOpen(group)"
+              class="leaf-list"
+            >
+              <button
+                v-for="leaf in group.leaves"
+                :key="leaf.id"
+                type="button"
+                class="leaf-row"
+                @click="showLeaf(leaf)"
+              >
+                <span
+                  class="status-dot"
+                  :class="leaf.health"
+                ></span>
+
+                <span class="leaf-time">
+                  {{ timeRange(leaf.start, leaf.end) }}
+                </span>
+
+                <span class="leaf-label">
+                  {{ leaf.label }}
+                </span>
+
+                <span
+                  class="leaf-hint"
+                  :class="{ [leaf.health]: leaf.health !== 'ok' }"
+                  :title="leaf.hint"
+                >
+                  {{ leaf.hint }}
+                </span>
+
+                <span
+                  v-if="leaf.errors || leaf.warnings"
+                  class="problem-count"
+                  :class="leaf.health"
+                >
+                  {{ problemCounts(leaf) }}
+                </span>
+
+                <span class="leaf-lines">
+                  {{ leaf.entries.length }}
+                </span>
+              </button>
+            </div>
+          </section>
+
+          <p
+            v-if="currentBlock.skipped.length"
+            class="skipped-note"
+            :title="currentBlock.skipped.map(leaf => leaf.label).join(', ')"
+          >
+            {{ currentBlock.skipped.length }}
+            step{{ currentBlock.skipped.length > 1 ? "s" : "" }}
+            not run:
+            {{ currentBlock.skipped.map(leaf => leaf.label).join(", ") }}
+          </p>
+
+          <div
+            v-if="!currentBlock.groups.length"
+            class="state-message"
+          >
+            No step ran.
+          </div>
+        </div>
+
+        <!-- =========================
+             Level 3: lines
+        ========================== -->
+
+        <template v-else>
+          <div class="lines-toolbar">
+            <span class="leaf-heading">
+              {{ timeRange(currentLeaf.start, currentLeaf.end) }}
+              · {{ currentLeaf.entries.length }}
+              line{{ currentLeaf.entries.length > 1 ? "s" : "" }}
+            </span>
+
             <label class="info-toggle">
               <input
                 v-model="showInfo"
@@ -711,117 +864,68 @@ async function goToProblem(
 
               Display info log entries
             </label>
+          </div>
 
+          <div
+            ref="linesContainer"
+            class="log-lines"
+          >
             <div
-              class="problem-nav"
-              :class="{ disabled: !problemPositions.length }"
+              v-for="row in leafRows"
+              :key="row.entry.index"
+              :data-index="row.entry.index"
+              class="log-line"
+              :class="{ active: row.indexes.includes(activeIndex) }"
             >
-              <button
-                type="button"
-                class="nav-btn"
-                :disabled="!problemPositions.length"
-                title="Previous problem"
-                @click="goToProblem(-1)"
-              >
-                ◀
-              </button>
+              <span
+                class="status-dot"
+                :class="row.entry.line.level"
+              ></span>
 
-              <span class="nav-position">
-                {{
-                  problemPositions.length
-                    ? `${currentProblem >= 0 ? currentProblem + 1 : "–"} / ${problemPositions.length}`
-                    : "No problem"
-                }}
+              <span
+                v-if="row.entry.line.job"
+                class="log-job"
+              >
+                {{ row.entry.line.job }}
               </span>
 
-              <button
-                type="button"
-                class="nav-btn"
-                :disabled="!problemPositions.length"
-                title="Next problem"
-                @click="goToProblem(1)"
+              <span
+                v-if="row.entry.line.time"
+                class="log-time"
               >
-                ▶
-              </button>
+                {{ row.entry.line.time }}
+              </span>
+
+              <span class="log-text">
+                {{ row.entry.line.text }}
+              </span>
+
+              <span
+                v-if="row.count > 1"
+                class="log-repeat"
+              >
+                ×{{ row.count }}
+                <template v-if="row.lastTime && row.lastTime !== row.entry.line.time">
+                  (→ {{ row.lastTime.slice(0, 5) }})
+                </template>
+              </span>
+            </div>
+
+            <div
+              v-if="!currentLeaf.entries.length"
+              class="state-message"
+            >
+              No log lines.
+            </div>
+
+            <div
+              v-else-if="!leafRows.length"
+              class="state-message"
+            >
+              Info lines only: tick “Display info log entries”.
             </div>
           </div>
-
-          <ChipSelector
-            v-if="runItems.length > 1"
-            :model-value="
-              runFilter === 'all'
-                ? null
-                : runFilter
-            "
-            label="Run"
-            :items="runItems"
-            :show-all="true"
-            :align-with-content="false"
-            @update:model-value="
-              runFilter = $event ?? 'all'
-            "
-          />
-
-          <ChipSelector
-            v-if="jobItems.length > 1"
-            v-model="jobFilter"
-            label="Job"
-            :items="jobItems"
-            :multiple="true"
-            :show-all="true"
-            :align-with-content="false"
-          />
-        </div>
-
-        <div
-          ref="linesContainer"
-          class="log-lines"
-        >
-          <div
-            v-for="(line, position) in visibleLines"
-            :key="position"
-            :data-position="position"
-            class="log-line"
-            :class="{ active: position === activeLinePosition }"
-          >
-            <span
-              class="status-dot"
-              :class="line.level"
-            ></span>
-
-            <span
-              v-if="line.job"
-              class="log-job"
-            >
-              {{ line.job }}
-            </span>
-
-            <span
-              v-if="line.time"
-              class="log-time"
-            >
-              {{ line.time }}
-            </span>
-
-            <span class="log-text">
-              {{ line.text }}
-            </span>
-          </div>
-
-          <div
-            v-if="!allLines.length"
-            class="state-message"
-          >
-            This run has no log lines.
-          </div>
-
-          <div
-            v-else-if="!visibleLines.length"
-            class="state-message"
-          >
-            No line matches the filters.
-          </div>
-        </div>
+        </template>
       </template>
     </div>
   </div>
@@ -916,67 +1020,13 @@ async function goToProblem(
   font-size: var(--font-size-sm);
 }
 
-/* =========================================================
-   Log lines
-========================================================= */
-
-/* =========================================================
-   Filters
-========================================================= */
-
-.log-filters {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-
-  margin-bottom: 0.75rem;
-}
-
-.filter-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.25rem;
-}
-
 .level-counts {
   display: inline-flex;
   gap: 0.4rem;
 }
 
-.level-pill {
-  display: inline-flex;
-  padding: 0;
-
-  border: none;
-  border-radius: 999px;
-
-  background: transparent;
-
-  cursor: pointer;
-}
-
-.level-pill:disabled {
-  cursor: default;
-}
-
-.level-pill.selected {
-  box-shadow: 0 0 0 2px var(--primary);
-}
-
 .faded {
   opacity: 0.45;
-}
-
-.info-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-
-  font-size: var(--font-size-xs);
-  color: var(--text-soft);
-
-  cursor: pointer;
 }
 
 .problem-nav {
@@ -1016,9 +1066,260 @@ async function goToProblem(
   text-align: center;
 }
 
-.log-line.active {
+/* =========================================================
+   Breadcrumb
+========================================================= */
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  margin-bottom: 0.75rem;
+
+  font-size: var(--font-size-lg);
+}
+
+.crumb {
+  padding: 0;
+
+  border: none;
+  background: none;
+
+  font: inherit;
+  font-weight: 600;
+  color: var(--primary);
+
+  cursor: pointer;
+}
+
+.crumb.current {
+  color: var(--text);
+
+  cursor: default;
+}
+
+.crumb-separator {
+  color: var(--text-muted);
+}
+
+/* =========================================================
+   Level 1: blocks
+========================================================= */
+
+.block-list,
+.group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.block-row {
+  display: grid;
+  grid-template-columns: auto 9rem 7.5rem 10rem auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+
+  padding: 0.7rem 1rem;
+
+  border: 1px solid var(--border);
+  border-radius: 10px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  font: inherit;
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.block-row:hover,
+.leaf-row:hover,
+.group-header:hover {
   background: var(--primary-soft);
-  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.block-row .status-dot,
+.group-header .status-dot,
+.leaf-row .status-dot {
+  margin-top: 0;
+}
+
+.block-label {
+  font-weight: 600;
+}
+
+.block-time,
+.leaf-time {
+  color: var(--text-soft);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.block-content {
+  color: var(--text-soft);
+  font-size: var(--font-size-sm);
+}
+
+.block-problem {
+  overflow: hidden;
+
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.problem-count {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.problem-count.error,
+.block-problem.error,
+.leaf-hint.error {
+  color: var(--negative);
+}
+
+.problem-count.warning,
+.block-problem.warning,
+.leaf-hint.warning {
+  color: var(--warning);
+}
+
+/* =========================================================
+   Level 2: groups and leaves
+========================================================= */
+
+.group {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+
+  background: var(--surface);
+
+  overflow: hidden;
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+
+  width: 100%;
+  padding: 0.6rem 1rem;
+
+  border: none;
+  background: none;
+  color: var(--text);
+
+  font: inherit;
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.chevron {
+  width: 1em;
+
+  color: var(--text-muted);
+}
+
+.group-label {
+  font-weight: 600;
+}
+
+.group-size {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.leaf-list {
+  border-top: 1px solid var(--border);
+}
+
+.leaf-row {
+  display: grid;
+  grid-template-columns: auto 7.5rem 11rem minmax(0, 1fr) auto 2.5rem;
+  align-items: center;
+  gap: 0.75rem;
+
+  width: 100%;
+  padding: 0.45rem 1rem 0.45rem 2.6rem;
+
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.leaf-row:last-child {
+  border-bottom: none;
+}
+
+.leaf-label {
+  overflow: hidden;
+
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.leaf-hint {
+  overflow: hidden;
+
+  color: var(--text-soft);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.leaf-lines {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  text-align: right;
+}
+
+.skipped-note {
+  margin: 0.25rem 0 0;
+
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
+/* =========================================================
+   Level 3: lines
+========================================================= */
+
+.lines-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+
+  margin-bottom: 0.75rem;
+}
+
+.leaf-heading {
+  color: var(--text-soft);
+  font-size: var(--font-size-sm);
+}
+
+.info-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+
+  font-size: var(--font-size-xs);
+  color: var(--text-soft);
+
+  cursor: pointer;
 }
 
 .log-lines {
@@ -1052,6 +1353,11 @@ async function goToProblem(
   border-bottom: none;
 }
 
+.log-line.active {
+  background: var(--primary-soft);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
 .log-time {
   flex-shrink: 0;
 
@@ -1080,6 +1386,15 @@ async function goToProblem(
   color: var(--text);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.log-repeat {
+  flex-shrink: 0;
+  margin-left: auto;
+
+  color: var(--text-soft);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /* =========================================================
@@ -1112,8 +1427,28 @@ async function goToProblem(
 }
 
 /* =========================================================
-   Mobile
+   Narrow screens
 ========================================================= */
+
+@media (max-width: 900px) {
+  .block-row {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .block-content,
+  .block-problem {
+    grid-column: 2 / -1;
+  }
+
+  .leaf-row {
+    grid-template-columns: auto 6rem minmax(0, 1fr) auto;
+  }
+
+  .leaf-hint,
+  .leaf-lines {
+    display: none;
+  }
+}
 
 @media (max-width: 700px) {
   .log-toolbar {

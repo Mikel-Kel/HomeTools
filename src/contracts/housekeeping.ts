@@ -104,6 +104,14 @@ export function readHousekeepingSteps(
    "summary" accepte red/yellow/green ou ok/warning/error.
    Les niveaux de ligne sont ceux de logLine (largeur fixe
    de 4 caractères : "OK  ", "ERR ").
+
+   Contexte d'une ligne (contrat
+   ../Backend/docs/housekeeping-log-contract.md, version 2),
+   champs facultatifs : "run" (exécution, "night-HHMMSS" ou
+   "manual-HHMMSS") et "step" (clé du catalogue ou section
+   propre à l'exécution), ou "event" (fichier d'événement
+   traité). Absents d'un journal antérieur et des lignes des
+   services.
 ========================= */
 
 export type HealthLevel =
@@ -128,6 +136,9 @@ export interface HousekeepingLogLine {
   job: string;
   level: LogLineLevel;
   text: string;
+  run: string | null;
+  step: string | null;
+  event: string | null;
 }
 
 export interface HousekeepingLog {
@@ -251,6 +262,15 @@ export function readHousekeepingLog(
 
             text:
               asString(line.text),
+
+            run:
+              asString(line.run) || null,
+
+            step:
+              asString(line.step) || null,
+
+            event:
+              asString(line.event) || null,
           })
         ),
   };

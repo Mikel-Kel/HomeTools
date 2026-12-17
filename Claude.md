@@ -118,7 +118,14 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   État, journal et Restart / Stop / Start du proxy : myTooling, section « HomeTools › Proxy ».
 - `diagnostics/homeMessages.json` : `{ "messages": [{ id, level, text }] }`, `level` = `ok` | `warning` | `error`, du plus récent
   au plus ancien. Pastilles de `HomeView.vue`. Réinitialisé et alimenté chaque nuit par `housekeeping.applescript`.
-- `diagnostics/housekeepingLogIndex.json` et `diagnostics/housekeepingLog-{date}.json` : journaux affichés par `EventLogView.vue`.
+- `diagnostics/housekeepingLogIndex.json` et `diagnostics/housekeepingLog-{date}.json` : journaux affichés par l'onglet
+  Logs de Housekeeping (`HousekeepingLogs.vue`). Contrat `../Backend/docs/housekeeping-log-contract.md` en version 2
+  (2026-12-17) : chaque ligne porte son contexte, posé par le Mac (`run` et `step`, ou `event`). Présentation en trois
+  niveaux (choix de Michel), découpage par `src/components/housekeeping/logTree.ts` : la journée (une ligne par
+  exécution, puis « Day activity »), le contenu d'un bloc (étapes par groupe du catalogue `housekeepingSteps.json`,
+  étapes non exécutées en note ; événements par type, services par job), puis les lignes (identiques successives
+  regroupées « ×N »). Fil d'Ariane, niveau gardé en session, ◀ ▶ sur les problèmes de la journée ; journal sans
+  contexte (antérieur) affiché à plat.
   Le dossier `diagnostics/` doit rester plat (contrainte Local Drive ci-dessus).
 - `events/` : événements émis par la PWA dans le backend actif, traités côté Mac (`pullObjectStorageEvents`, `processEvents`,
   `processEvent_*`). Nom `PWA-<TRI>_<AAAAMMJJHHMMSS>[_<suffixe>].json`, toujours préfixé, Local Drive compris (le Mac
