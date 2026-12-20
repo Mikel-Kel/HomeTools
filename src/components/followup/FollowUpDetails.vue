@@ -67,7 +67,17 @@ import {
   formatAmount,
   formatInteger,
 } from "@/utils/amountFormat";
-import { confirmDialog } from "@/services/dialog/appDialog";
+import { alertDialog, confirmDialog } from "@/services/dialog/appDialog";
+import { openArchiveDocument } from "@/services/archive/archiveDocumentOpen";
+
+import StatusPill from "@/components/ui/StatusPill.vue";
+
+import {
+  UPCOMING_SOURCE_LABELS,
+  type UpcomingBill,
+  type UpcomingBillShare,
+  type UpcomingBillSource,
+} from "@/contracts/upcomingBills";
 
 import { groupByLabel } from "@/components/followup/labelGroups";
 
@@ -85,6 +95,10 @@ import { groupByLabel } from "@/components/followup/labelGroups";
   - Liste à plat (flat) : un groupe par thème du libellé,
     avec une section par détail dans les gros groupes
     (labelGroups.ts), sans section par mois.
+
+  Factures à venir (upcoming) : détail d'une sous-catégorie
+  seulement, dans le mois de leur allocation prévue, après les
+  allocations ; total et couleur du mois sans elles.
 */
 interface DetailSection {
   key: string;
@@ -92,6 +106,7 @@ interface DetailSection {
   total: number;
   items: FollowUpDetailItem[];
   collapsible: boolean;
+  upcoming?: UpcomingBillShare[];
 }
 
 interface DetailGroup {
@@ -138,6 +153,13 @@ const props =
       Off budget), regroupée par thème du libellé.
     */
     flat?: boolean;
+
+    /*
+      Parts des factures à venir de la sous-catégorie, déjà
+      retenues par la vue (période, off-budget) ; détail par
+      mois seulement.
+    */
+    upcoming?: UpcomingBillShare[];
 
     /*
       Autres années dont les allocations s’ajoutent à
@@ -1111,31 +1133,72 @@ function monthSections(
     );
 }
 
+/* Factures à venir par mois d'allocation prévue. */
+const upcomingByMonth =
+  computed(() => {
+    const map =
+      new Map<string, UpcomingBillShare[]>();
+
+    for (const share of props.upcoming ?? []) {
+      const key =
+        monthKey(share.bill.prediction.allocationDate);
+
+      map.set(key, [...(map.get(key) ?? []), share]);
+    }
+
+    return map;
+  });
+
 const monthGroups =
   computed<DetailGroup[]>(
-    () =>
-      monthSections(
-        filteredItems.value,
-        "",
-        false
-      ).map(
-        section => ({
-          key:
-            section.key,
+    () => {
+      const sections =
+        monthSections(
+          filteredItems.value,
+          "",
+          false
+        );
 
-          label:
-            section.label,
+      /* Mois sans allocation, avec une facture à venir. */
+      for (const month of upcomingByMonth.value.keys()) {
+        if (!sections.some(section => section.key === month)) {
+          sections.push({
+            key: month,
+            label: monthLabel(month),
+            total: 0,
+            items: [],
+            collapsible: false,
+          });
+        }
+      }
 
-          total:
-            section.total,
+      return sections
+        .sort((a, b) => b.key.localeCompare(a.key))
+        .map(
+          section => {
+            return {
+              key:
+                section.key,
 
-          items:
-            section.items,
+              label:
+                section.label,
 
-          sections:
-            [section],
-        })
-      )
+              total:
+                section.total,
+
+              items:
+                section.items,
+
+              sections:
+                [{
+                  ...section,
+                  upcoming:
+                    upcomingByMonth.value.get(section.key) ?? [],
+                }],
+            };
+          }
+        );
+    }
   );
 
 /*
@@ -1437,6 +1500,64 @@ function toggleGroup(
 
   openGroups.value =
     next;
+}
+
+/* =========================================================
+   UPCOMING BILLS
+========================================================= */
+
+function upcomingDescription(
+  bill: UpcomingBill
+): string {
+  return [bill.info1, bill.info2]
+    .filter(text => text.trim() !== "")
+    .join(" · ") || "—";
+}
+
+/* Source de la prédiction, facture de référence en indication. */
+function upcomingSource(
+  bill: UpcomingBill
+): string {
+  const source =
+    UPCOMING_SOURCE_LABELS[bill.prediction.source as UpcomingBillSource] ??
+    bill.prediction.source;
+
+  return `Predicted from the previous bill (${source})`;
+}
+
+function upcomingSourceTitle(
+  bill: UpcomingBill
+): string {
+  return bill.prediction.basedOnDtaDate
+    ? `Previous bill paid on ${formatDate(bill.prediction.basedOnDtaDate, "short")}`
+    : "";
+}
+
+/* Part d'une facture ventilée : total de la facture en indication. */
+function upcomingAmountTitle(
+  share: UpcomingBillShare
+): string {
+  return Math.abs(share.amount - share.bill.amount) >= 0.005
+    ? `Share of a bill of ${formatAmount(share.bill.amount)}`
+    : "";
+}
+
+async function openBill(
+  bill: UpcomingBill
+): Promise<void> {
+  if (!bill.physicalName) {
+    return;
+  }
+
+  const failure =
+    await openArchiveDocument(bill.physicalName);
+
+  if (failure !== null) {
+    await alertDialog({
+      title: "Document not available",
+      message: failure,
+    });
+  }
 }
 
 /* =========================================================
@@ -1931,6 +2052,105 @@ onBeforeUnmount(
 
                 <div></div>
               </div>
+
+              <!-- Upcoming bills (predicted) -->
+
+              <div
+                v-for="share in section.upcoming ?? []"
+                :key="`upcoming-${share.bill.tocid}-${share.tagId}`"
+                class="grid row upcoming-row"
+              >
+                <div
+                  class="
+                    col-label
+                    date-cell
+                  "
+                >
+                  <button
+                    v-if="share.bill.physicalName"
+                    type="button"
+                    class="document-btn"
+                    title="Open the bill"
+                    @click.stop="openBill(share.bill)"
+                  >
+                    📄
+                  </button>
+
+                  <span
+                    class="date"
+                    title="Payment date (DTA)"
+                  >
+                    {{
+                      formatDate(
+                        share.bill.dtaDate,
+                        "text"
+                      )
+                    }}
+                  </span>
+                </div>
+
+                <div class="desc-block">
+                  <div class="desc-text">
+                    <div class="desc">
+                      {{ upcomingDescription(share.bill) }}
+                    </div>
+
+                    <div
+                      class="sub muted"
+                      :title="upcomingSourceTitle(share.bill)"
+                    >
+                      {{ partyLabel(share.bill.partyId) }}
+                      ·
+                      {{ upcomingSource(share.bill) }}
+                    </div>
+                  </div>
+
+                  <div class="tag-container">
+                    <StatusPill
+                      tone="primary"
+                      dashed
+                    >
+                      Upcoming
+                    </StatusPill>
+
+                    <span
+                      v-if="share.tagId"
+                      class="tag-chip"
+                      :class="{
+                        off:
+                          getTag(
+                            share.tagId
+                          )?.offBudget
+                      }"
+                    >
+                      {{
+                        tagLabel(
+                          share.tagId
+                        )
+                      }}
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  class="
+                    col-spent
+                    amount
+                    amount-cell
+                  "
+                  :title="upcomingAmountTitle(share)"
+                >
+                  <span class="amount-value">
+                    {{
+                      formatAmount(
+                        share.amount
+                      )
+                    }}
+                  </span>
+                </div>
+
+                <div></div>
+              </div>
             </div>
           </template>
         </template>
@@ -1938,7 +2158,8 @@ onBeforeUnmount(
 
       <div
         v-if="
-          !filteredItems.length
+          !filteredItems.length &&
+          !(props.upcoming ?? []).length
         "
         class="muted empty"
       >
@@ -2094,6 +2315,39 @@ onBeforeUnmount(
 
 .row:hover {
   background: var(--primary-soft);
+}
+
+/* Facture à venir : ligne prévue, hachurée, non cliquable. */
+.upcoming-row {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--text-muted) 12%, transparent) 0 2px,
+      transparent 2px 7px
+    );
+
+  font-style: italic;
+}
+
+.upcoming-row:hover {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--text-muted) 18%, transparent) 0 2px,
+      var(--primary-soft) 2px 7px
+    );
+}
+
+.document-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  font-style: normal;
 }
 
 .pending-inline {

@@ -27,7 +27,10 @@ import { useRemoteJson } from "@/composables/useRemoteJson";
 import { useAppBootstrap } from "@/composables/useAppBootstrap";
 import { useCategories } from "@/composables/useCategories";
 import { useAllocationTags } from "@/composables/allocations/useAllocationTags";
-import { TO_BE_REIMBURSED_TAG_ID } from "@/contracts/allocationTags";
+import {
+  OFF_BUDGET_TAG_ID,
+  TO_BE_REIMBURSED_TAG_ID,
+} from "@/contracts/allocationTags";
 import { useAppParameters } from "@/composables/useAppParameters";
 
 import {
@@ -37,6 +40,14 @@ import {
   readBudget,
   readFollowUp,
 } from "@/contracts/followUp";
+
+import {
+  readUpcomingBills,
+  UPCOMING_BILLS_FILE,
+  UPCOMING_BILLS_FOLDER,
+  type UpcomingBill,
+  type UpcomingBillShare,
+} from "@/contracts/upcomingBills";
 
 import { formatDate } from "@/utils/dateFormat";
 import { formatAmount, formatInteger } from "@/utils/amountFormat";
@@ -64,7 +75,12 @@ type NatureFilter =
 interface FollowUpItem {
   id: string;
   label: string;
+
+  /* Réalisé, plus la part à venir quand elle est affichée. */
   amount: number;
+
+  /* Part des factures à venir comprise dans amount. */
+  upcoming?: number;
   budget?: number;
 }
 
@@ -153,6 +169,10 @@ const selectedSubCategory =
 const includeOffBudget =
   usePersistentRef("followUp.includeOffBudget", true);
 
+/* Part « Upcoming » (factures à venir) affichée. */
+const includeUpcoming =
+  usePersistentRef("followUp.includeUpcoming", true);
+
 /*
   Agrégats et budget, relus dès qu’ils changent sur le
   stockage. Contrat : src/contracts/followUp.ts.
@@ -179,6 +199,25 @@ const budget =
 
     read:
       readBudget,
+  });
+
+/*
+  Factures à venir (contrat src/contracts/upcomingBills.ts) :
+  fichier facultatif, absent = aucune part « Upcoming ».
+*/
+const upcomingBills =
+  useRemoteJson({
+    folder:
+      UPCOMING_BILLS_FOLDER,
+
+    file:
+      UPCOMING_BILLS_FILE,
+
+    read:
+      readUpcomingBills,
+
+    optional:
+      true,
   });
 
 const followUpRaw =
@@ -696,6 +735,135 @@ function analysedValue(
 }
 
 /* =========================
+   Upcoming bills
+========================= */
+
+/*
+  Lignes prévues des factures à venir retenues par la vue,
+  d'après la date d'allocation publiée par le Mac (aucune
+  prédiction recalculée) :
+  - FULL : allocation dans l'année choisie ;
+  - YTD (année en cours) : dans l'année, jusqu'au mois en
+    cours compris, comme les mois du budget ;
+  - MTD : rien.
+  Tag hors budget : écarté avec l'off-budget. Rien pendant une
+  recherche d'allocations (ce ne sont pas des allocations).
+*/
+interface UpcomingEntry {
+  bill: UpcomingBill;
+  categoryId: number;
+  subCategoryId: number;
+  tagId: number;
+  amount: number;
+}
+
+const upcomingEntries =
+  computed<UpcomingEntry[]>(() => {
+    if (
+      !includeUpcoming.value ||
+      allocationSearchActive.value ||
+      analysisScope.value === "MTD"
+    ) {
+      return [];
+    }
+
+    if (
+      analysisScope.value === "YTD" &&
+      !isCurrentYear.value
+    ) {
+      return [];
+    }
+
+    const lastMonth =
+      analysisScope.value === "YTD"
+        ? getMonthIndex()
+        : 12;
+
+    const entries: UpcomingEntry[] = [];
+
+    for (const bill of upcomingBills.data.value?.bills ?? []) {
+      const allocationYear =
+        Number(bill.prediction.allocationDate.slice(0, 4));
+
+      const allocationMonth =
+        Number(bill.prediction.allocationDate.slice(5, 7));
+
+      if (
+        allocationYear !== year.value ||
+        allocationMonth > lastMonth
+      ) {
+        continue;
+      }
+
+      for (const line of bill.prediction.lines) {
+        if (
+          !includeOffBudget.value &&
+          line.tagId === OFF_BUDGET_TAG_ID
+        ) {
+          continue;
+        }
+
+        entries.push({
+          bill,
+          categoryId: line.categoryId,
+          subCategoryId: line.subCategoryId,
+          tagId: line.tagId,
+          amount: line.amount,
+        });
+      }
+    }
+
+    return entries;
+  });
+
+/* Parts de la sous-catégorie choisie, pour son détail par mois. */
+const detailsUpcoming =
+  computed<UpcomingBillShare[]>(() => {
+    if (
+      selectedSubCategory.value === null ||
+      selectedCategory.value === "*"
+    ) {
+      return [];
+    }
+
+    const categoryId =
+      Number(selectedCategory.value);
+
+    const subCategoryId =
+      Number(selectedSubCategory.value);
+
+    return upcomingEntries.value
+      .filter(entry =>
+        entry.categoryId === categoryId &&
+        entry.subCategoryId === subCategoryId
+      )
+      .map(entry => ({
+        bill: entry.bill,
+        tagId: entry.tagId,
+        amount: entry.amount,
+      }));
+  });
+
+function upcomingAmount(
+  categoryId: number,
+  subCategoryId?: number
+): number {
+  return upcomingEntries.value
+    .filter(entry =>
+      entry.categoryId === categoryId &&
+      (
+        subCategoryId === undefined ||
+        entry.subCategoryId === subCategoryId
+      )
+    )
+    .reduce(
+      (total, entry) =>
+        total + entry.amount,
+      0
+    );
+}
+
+/* =========================
    Follow-up computation
 ========================= */
 
@@ -714,14 +882,25 @@ function computeCategoryItems():
       categoryId: number;
     }[] = [];
 
+  /* Catégories du suivi, et celles qui n'ont qu'une part à venir. */
+  const categoryIds =
+    new Set([
+      ...followUpRaw.value.categories.map(
+        category => category.categoryId
+      ),
+      ...upcomingEntries.value.map(
+        entry => entry.categoryId
+      ),
+    ]);
+
   for (
-    const category
-    of followUpRaw.value.categories
+    const categoryId
+    of categoryIds
   ) {
     const meta =
       categoriesStore
         .getCategory(
-          category.categoryId
+          categoryId
         );
 
     if (!meta) {
@@ -735,18 +914,30 @@ function computeCategoryItems():
     }
 
     const yearData =
-      category.years.find(
-        item =>
-          item.year ===
-          year.value
-      );
+      followUpRaw.value.categories
+        .find(
+          category =>
+            category.categoryId ===
+            categoryId
+        )
+        ?.years.find(
+          item =>
+            item.year ===
+            year.value
+        );
 
-    if (!yearData) {
+    const upcoming =
+      upcomingAmount(categoryId);
+
+    if (
+      !yearData &&
+      !upcoming
+    ) {
       continue;
     }
 
-    const amount =
-      yearData.items.reduce(
+    const realized =
+      (yearData?.items ?? []).reduce(
         (
           total,
           item
@@ -780,20 +971,22 @@ function computeCategoryItems():
       item: {
         id:
           String(
-            category.categoryId
+            categoryId
           ),
 
         label:
           meta.label,
 
-        amount,
+        amount:
+          realized + upcoming,
+
+        upcoming,
       },
 
       seq:
         meta.seq,
 
-      categoryId:
-        category.categoryId,
+      categoryId,
     });
   }
 
@@ -836,23 +1029,16 @@ function computeSubCategoryItems():
         categoryId
       );
 
-  if (
-    !category ||
-    !meta
-  ) {
+  if (!meta) {
     return [];
   }
 
   const yearData =
-    category.years.find(
+    category?.years.find(
       item =>
         item.year ===
         year.value
     );
-
-  if (!yearData) {
-    return [];
-  }
 
   const subTotals =
     new Map<
@@ -862,7 +1048,7 @@ function computeSubCategoryItems():
 
   for (
     const item
-    of yearData.items
+    of yearData?.items ?? []
   ) {
     const base =
       analysisScope.value ===
@@ -892,6 +1078,29 @@ function computeSubCategoryItems():
           item.subCategoryId
         ) ?? 0
       ) + value
+    );
+  }
+
+  /* Part à venir, ajoutée au réalisé de la sous-catégorie. */
+  const subUpcoming =
+    new Map<
+      number,
+      number
+    >();
+
+  for (const entry of upcomingEntries.value) {
+    if (entry.categoryId !== categoryId) {
+      continue;
+    }
+
+    subUpcoming.set(
+      entry.subCategoryId,
+      (subUpcoming.get(entry.subCategoryId) ?? 0) + entry.amount
+    );
+
+    subTotals.set(
+      entry.subCategoryId,
+      (subTotals.get(entry.subCategoryId) ?? 0) + entry.amount
     );
   }
 
@@ -942,6 +1151,11 @@ function computeSubCategoryItems():
 
       amount:
         subTotals.get(
+          subCategory.id
+        ) ?? 0,
+
+      upcoming:
+        subUpcoming.get(
           subCategory.id
         ) ?? 0,
     });
@@ -1013,6 +1227,9 @@ function resetFilters() {
     "E";
 
   includeOffBudget.value =
+    true;
+
+  includeUpcoming.value =
     true;
 
   labelFilter.value =
@@ -1218,11 +1435,12 @@ function displayedBudget(
   );
 }
 
+/* Réalisé seul : la part à venir n'apparaît que dans la barre. */
 function allocatedValue(
   item: FollowUpItem
 ): number {
 
-  return item.amount;
+  return item.amount - (item.upcoming ?? 0);
 }
 
 /*
@@ -1283,10 +1501,18 @@ const totalItem =
               0
             );
 
+    const upcoming =
+      items.value.reduce(
+        (total, item) =>
+          total + (item.upcoming ?? 0),
+        0
+      );
+
     return {
       id: "total",
       label: "Total",
       amount,
+      upcoming,
       budget,
     };
   });
@@ -1847,6 +2073,23 @@ watch(
           >
             Off-Budget
           </PillButton>
+
+          <PillButton
+            class="offbudget-toggle"
+            :class="{ inactive: toBeReimbursedOnly }"
+            :active="includeUpcoming"
+            :title="
+              includeUpcoming
+                ? 'Upcoming bills included (hatched)'
+                : 'Upcoming bills excluded'
+            "
+            @click="
+              includeUpcoming =
+                !includeUpcoming
+            "
+          >
+            Upcoming
+          </PillButton>
         </div>
 
         <div class="text-filter-row">
@@ -1965,6 +2208,9 @@ watch(
               :amount="
                 totalItem.amount
               "
+              :upcoming="
+                totalItem.upcoming
+              "
               :budget="
                 totalItem.budget
               "
@@ -1985,14 +2231,14 @@ watch(
             class="allocated"
             :class="
               allocatedClass(
-                totalAllocatedValue(),
+                allocatedValue(totalItem),
                 totalItem.budget
               )
             "
           >
             {{
               fmtTotal(
-                totalAllocatedValue()
+                allocatedValue(totalItem)
               )
             }}
           </div>
@@ -2058,6 +2304,7 @@ watch(
         <div class="chart">
           <FollowUpBar
             :amount="item.amount"
+            :upcoming="item.upcoming"
             :budget="
               displayedBudget(
                 item
@@ -2183,6 +2430,9 @@ watch(
         toBeReimbursedOnly
           ? availableYears
           : []
+      "
+      :upcoming="
+        detailsUpcoming
       "
       @filtered-total="
         detailsFilteredTotal = $event

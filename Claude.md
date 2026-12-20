@@ -274,6 +274,19 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   transversale sur le tag `TO_BE_REIMBURSED_TAG_ID` (`src/contracts/allocationTags.ts`), toutes catégories, sans
   limite de mois, off-budget compris, sur toutes les années du suivi (`extraYears` de `FollowUpDetails`, années
   relues à chaque changement du dossier) ; année, période, nature, off-budget, catégories et tags grisés.
+- Factures à venir dans Follow-up (2026-12-19, choix de Michel) : contrat `../Backend/docs/upcoming-bills-contract.md`
+  en version 0.5 (export `allocations/budget/upcomingBills.json` en version 1, lecteur `src/contracts/upcomingBills.ts`,
+  fichier facultatif ; absent ou version inconnue = aucune facture). Factures de « Bills » à échéance à venir (DTA
+  aujourd'hui ou plus tard, aucun paiement ; pas d'état « overdue », choix de Michel ; tags de documents exclus par
+  `upcomingBills.excludedDocumentTags` d'`AppParameters.json`, lu par le Mac seulement), avec
+  l'allocation prévue par le Mac (facture précédente de la même partie) ; la PWA ne recalcule rien et ne fait que
+  filtrer par `allocationDate` : FULL, l'année choisie ; YTD (année en cours), jusqu'au mois en cours ; MTD, rien ;
+  tag 1 écarté avec l'off-budget ; rien pendant une recherche d'allocations. Pastille « Upcoming » (à côté
+  d'« Off-Budget », gardée en session, active par défaut et au Reset). Barres : écart budget − (réalisé + à venir),
+  part due aux factures hachurée (`upcoming` de `FollowUpBar`) ; colonne du réalisé inchangée, sans
+  montant à venir à côté et colorée d'après le réalisé seul (choix de Michel). Détail d'une sous-catégorie (`upcoming` de `FollowUpDetails`) : factures dans leur mois
+  d'allocation, après les allocations, sur fond hachuré (DTA, partie, Info1 · Info2, source de la prédiction,
+  part d'une facture ventilée) ; 📄 ouvre le document par `physicalName` (`openArchiveDocument`).
 
 - Rapprochement (`ReconciliationView.vue`, route `/reconciliation`, niveau 2, icône de l'en-tête de Follow-up et de
   Spending, rattachée à Follow-up par `related`) : contrat `../Backend/docs/reconciliation-contract.md` en version 1.1 (constantes
@@ -428,6 +441,9 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   (réel + non confirmé), affiché « N left » ou « N over » ; vert sous (100 − p) % du budget, orange de (100 − p) % à
   100 %, rouge au-delà ; aucune couleur sans budget. `p` = `followUp.warningPercent` d'`AppParameters.json` (10 par
   défaut ou si invalide). Seule soustraction admise : le delta d'une ligne, jamais de total.
+- Document « Bills » d'une allocation (demande de Michel du 2026-12-19, plus tard) : depuis une allocation, ouvrir la
+  facture de « Bills » qu'elle règle, s'il y en a une (le rapprochement facture ↔ paiement existe côté Mac,
+  `upcoming_bills.py`, § 3 du contrat des factures à venir ; à publier par le Mac).
 - Accès au Tracker (choix de Michel du 2026-12-17) : l'icône de l'en-tête de Portfolio reste l'accès provisoire.
   Quand le contrat Generali sera un titre du portefeuille (prévu en janvier 2027), la page lui sera rattachée
   (par exemple depuis le détail de sa position) ; la manière reste à décider avec Michel à ce moment-là.

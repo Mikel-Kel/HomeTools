@@ -6,7 +6,11 @@ import { formatInteger } from "@/utils/amountFormat";
    Props
 ========================= */
 const props = defineProps<{
+  /* Réalisé, part à venir comprise. */
   amount: number;
+
+  /* Part des factures à venir comprise dans amount : hachurée. */
+  upcoming?: number;
   budget?: number;
   scale: { min: number; max: number };
   spreadLimit?: number;
@@ -66,6 +70,51 @@ const barX = computed(() =>
     ? ZERO_X
     : ZERO_X - barSize.value
 );
+
+/* =========================
+   Upcoming part (hatched)
+========================= */
+
+/*
+  Écart sans les factures à venir : la part hachurée va de
+  cet écart à l'écart affiché, de part et d'autre de zéro au
+  besoin. Elle dit ce que les factures retirent (dépenses) ou
+  ajoutent (revenus) à l'écart.
+*/
+function deltaPosition(
+  value: number
+): number {
+  if (!props.scale.max) return ZERO_X;
+
+  const ratio =
+    Math.max(-1, Math.min(1, value / props.scale.max));
+
+  return ZERO_X + ratio * ZERO_X;
+}
+
+const upcomingStyle = computed(() => {
+  const upcoming = props.upcoming ?? 0;
+
+  if (!upcoming || props.budget === undefined) return null;
+
+  const withoutUpcoming =
+    props.nature === "I"
+      ? delta.value - upcoming
+      : delta.value + upcoming;
+
+  const from = deltaPosition(withoutUpcoming);
+  const to = deltaPosition(delta.value);
+
+  const left = Math.min(from, to);
+  const width = Math.abs(to - from);
+
+  if (width <= 0) return null;
+
+  return {
+    left: `${left}%`,
+    width: `${width}%`,
+  };
+});
 
 /* =========================
    Neutral zone (relative)
@@ -199,6 +248,13 @@ const labelTransform = computed(() => {
       />
     </svg>
 
+    <!-- Upcoming part (hatched) -->
+    <div
+      v-if="upcomingStyle"
+      class="upcoming-part"
+      :style="upcomingStyle"
+    />
+
     <!-- HTML overlay label -->
     <div
       v-if="barSize > 0 && showLabel"
@@ -233,6 +289,25 @@ const labelTransform = computed(() => {
   stroke: var(--border);
   stroke-width: 1;              /* 🔥 un peu plus visible en dark */
   opacity: 0.6;                /* 🔥 évite trop fort en light */
+}
+
+/* part à venir : hachures par-dessus la barre */
+.upcoming-part {
+  position: absolute;
+  top: 20%;
+  height: 60%;
+
+  border: 1px dashed var(--text-muted);
+  box-sizing: border-box;
+
+  background:
+    repeating-linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--text-muted) 55%, transparent) 0 2px,
+      transparent 2px 5px
+    );
+
+  pointer-events: none;
 }
 
 /* label */
