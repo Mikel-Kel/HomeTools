@@ -82,6 +82,29 @@ export function isServerDevice(): boolean {
   return environment.value?.isServer === true;
 }
 
+/* Visite d'un autre environnement que celui d'origine (§3.5). */
+export function isVisitingEnvironment(): boolean {
+  const info =
+    environment.value;
+
+  return (
+    info !== null &&
+    info.env !== info.homeEnv
+  );
+}
+
+/*
+  Dossiers locaux (Local Drive, archives sur le disque) :
+  sur le serveur, dans son environnement d'origine
+  seulement ; en visite, tout passe par Object Storage (§10).
+*/
+export function hasLocalFiles(): boolean {
+  return (
+    isServerDevice() &&
+    !isVisitingEnvironment()
+  );
+}
+
 /*
   Nom de l'appareil pour le champ source des événements :
   celui que déclare environments.json (whoami), sinon le

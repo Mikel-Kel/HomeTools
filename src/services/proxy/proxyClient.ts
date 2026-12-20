@@ -16,7 +16,9 @@
    - un refus d'identité ou de configuration (§5.4), un
      contrat d'un autre MAJOR ou un environnement différent
      de celui du démarrage bloquent l'app ; un refus de la
-     clé (AUTH_INVALID) demande de la saisir.
+     clé (AUTH_INVALID) demande de la saisir ;
+   - en visite d'un autre environnement (environmentSwitch.ts),
+     toutes les requêtes le demandent, whoami compris.
 ========================= */
 
 import {
@@ -24,6 +26,7 @@ import {
   ENV_HEADER,
   ENVIRONMENT_ERROR_CODES,
   isContractCompatible,
+  TARGET_ENV_HEADER,
   readProxyErrorBody,
   WHOAMI_PATH,
   type ProxyErrorBody,
@@ -34,6 +37,8 @@ import {
   environment,
   environmentEstablished,
 } from "@/services/environment/environmentState";
+
+import { requestedEnvironment } from "@/services/environment/environmentSwitch";
 
 const proxyUrl =
   import.meta.env.VITE_PROXY_URL as string | undefined;
@@ -234,6 +239,10 @@ export async function proxyFetch(
         headers: {
           "X-Proxy-Key":
             proxyKey,
+
+          ...(requestedEnvironment
+            ? { [TARGET_ENV_HEADER]: requestedEnvironment }
+            : {}),
 
           ...headers,
         },

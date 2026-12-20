@@ -1,12 +1,25 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watchEffect } from "vue";
 import { useRoute } from "vue-router";
 import AppNavRail from "@/components/AppNavRail.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
 import AppUnavailable from "@/components/AppUnavailable.vue";
-import { environmentBlock, environmentReady } from "@/services/environment/environmentState";
+import {
+  environment,
+  environmentBlock,
+  environmentReady,
+  isVisitingEnvironment,
+} from "@/services/environment/environmentState";
 
 const route = useRoute();
+
+/* Hauteur du bandeau de visite (--env-banner-height, theme.css). */
+watchEffect(() => {
+  document.documentElement.classList.toggle(
+    "visiting-environment",
+    isVisitingEnvironment()
+  );
+});
 
 /*
   Les pages ne sont montées qu'une fois l'environnement
@@ -46,14 +59,48 @@ const showNavRail = computed(() =>
     </p>
   </div>
 
+  <!-- Visite d'un autre environnement : toujours visible, fiches et dialogues compris. -->
+  <div
+    v-if="isVisitingEnvironment()"
+    class="env-banner"
+  >
+    Environment: {{ environment?.label }}
+  </div>
+
   <AppUnavailable />
 
   <AppDialog />
 </template>
 
 <style scoped>
+.app-content {
+  padding-top: var(--env-banner-height);
+}
+
 .app-content.with-nav-rail {
   margin-left: var(--nav-rail-width);
+}
+
+.env-banner {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 4000;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  height: var(--env-banner-height);
+
+  /* Texte sombre dans les deux thèmes : lisible sur --warning. */
+  background: var(--warning);
+  color: #1c1300;
+
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  pointer-events: none;
 }
 
 .connecting {

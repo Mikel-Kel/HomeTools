@@ -22,6 +22,9 @@ import {
   WHOAMI_PATH,
 } from "@/contracts/environment";
 
+import { clearTargetEnvironment } from "./browserStorage";
+import { requestedEnvironment } from "./environmentSwitch";
+
 import {
   blockEnvironment,
   environment,
@@ -44,7 +47,8 @@ import {
    (proxyKeyVault.ts) avant whoami, qui l'exige. Une fois
    l'environnement connu, elle est rangée sous celui-ci si
    elle vient d'être saisie ou si elle était rangée sous un
-   autre (appareil réaffecté).
+   autre (appareil réaffecté, ou visite d'un autre
+   environnement).
 ========================= */
 
 const RETRY_INTERVAL_MS =
@@ -137,6 +141,21 @@ export async function loadEnvironment() {
         received: info.env,
       });
       return;
+    }
+
+    /* Visite demandée mais ignorée (proxy antérieur à 1.11.0) : jamais de repli silencieux. */
+    if (requestedEnvironment && info.env !== requestedEnvironment) {
+      blockEnvironment({
+        kind: "error",
+        code: null,
+        message: `The home services did not open environment ${requestedEnvironment}.`,
+      });
+      return;
+    }
+
+    /* Environnement demandé devenu celui d'origine : plus une visite. */
+    if (info.env === info.homeEnv) {
+      clearTargetEnvironment();
     }
 
     await rememberProxyKey(info.env);

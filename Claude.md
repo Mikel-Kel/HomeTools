@@ -92,15 +92,27 @@ après chaque navigation, au retour au premier plan et toutes les 30 min (au plu
 ## Multi-environnements
 
 - Référence : contracts/MULTI_ENV_CONTRACT.md (copie ; la canonique est dans ../hometools-proxy/contracts/). Ne jamais la modifier ici sans la modifier d'abord là-bas.
-- Le client n'envoie jamais d'environnement ; il le découvre via GET /api/whoami au démarrage. Toute requête S3 transmet store=data ou store=archives, jamais un bucket.
+- Le client découvre son environnement via GET /api/whoami au démarrage et n'en envoie jamais, sauf la visite d'un opérateur (ci-dessous). Toute requête S3 transmet store=data ou store=archives, jamais un bucket.
 - Stockage navigateur uniquement via le module préfixé ht:<envId>: ; fonctionnalités conditionnées par capabilities.
 - Repo public : aucune IP, aucun identifiant ni secret.
 - Mise en œuvre : contrat côté PWA dans `src/contracts/environment.ts` (`CONTRACT_VERSION`), état et démarrage dans
   `src/services/environment/` (`environmentState`, `environmentGuard`, `browserStorage`). Tant que l'environnement n'est pas
   établi, seul `/api/whoami` part (`proxyFetch`), les pages ne sont pas montées et la navigation attend. Refus du proxy
   (`ENV_*`, `AUTH_INVALID`, `CONFIG_INVALID`), MAJOR différent ou environnement changé : écran bloquant `AppUnavailable.vue`.
-  Libellé de l'environnement : barre d'icônes et accueil.
-- Contrat implémenté : 1.10.1. Capacités de domaine (§3.4, absentes = `false`, aucun refus côté proxy) : `wineCellar`
+  Libellé de l'environnement : accueil, et bandeau en visite (ci-dessous) ; la barre d'icônes montre la version de
+  l'app à la place (choix de Michel du 2026-12-20).
+- Visite d'un autre environnement (1.11.0, §3.5, choix de Michel du 2026-12-20) : droit donné par propriétaire dans
+  `operators` d'`environments.json`, contrôlé par le proxy seul. `environmentSwitch.ts` : choix gardé sur l'appareil
+  (`ht:target-env`, seule clé non préfixée), lu une fois par chargement et envoyé par `proxyFetch` dans
+  `X-HomeTools-Target-Env` avec toutes les requêtes ; changer demande confirmation et recharge l'app sur l'accueil.
+  Sélecteur dans la page du cadenas seulement (`AuthenticationView.vue`, choix de Michel), si whoami publie plusieurs
+  `environments`.
+  En visite (`isVisitingEnvironment`) : bandeau `--warning` avec le nom de l'environnement en haut de toutes les pages
+  (`App.vue`) ; sa hauteur, `--env-banner-height` (0 hors visite), est à déduire de toute hauteur `100vh` et de tout
+  élément collé en haut de la fenêtre. Object
+  Storage seulement et PDF lus dans le magasin `archives`, Mac compris (`hasLocalFiles`, à utiliser au lieu
+  d'`isServerDevice` pour tout accès aux dossiers locaux). Visite refusée : écran bloquant, « Back to my environment ».
+- Contrat implémenté : 1.11.0 (1.11.1 : rectificatif rédactionnel, déjà suivi). Capacités de domaine (§3.4, absentes = `false`, aucun refus côté proxy) : `wineCellar`
   (page Wine cellar, section de Master data), `portfolio` (pages Portfolio et Indicators, section Portfolio de Master
   data), `documents` (page Documents, section Documents de Master data) ; `mobileExpense` : section iPhone de Master data
   et liaison dans Allocation. `receiptRead` est lu mais ne sert qu'à l'iPhone. Les réglages d'archives restent chargés au

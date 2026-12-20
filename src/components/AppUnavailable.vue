@@ -18,6 +18,11 @@ import {
 } from "@/services/environment/environmentGuard";
 
 import {
+  requestedEnvironment,
+  returnToHomeEnvironment,
+} from "@/services/environment/environmentSwitch";
+
+import {
   environmentBlock,
   requiresReload,
 } from "@/services/environment/environmentState";
@@ -36,7 +41,9 @@ import {
      pages et quel que soit le stockage ; « Retry » relance
      /api/whoami, « Reload » recharge l'app. Clé du proxy
      absente ou refusée : saisie, une fois par appareil
-     (« Connect ») ;
+     (« Connect »). Visite d'un autre environnement
+     refusée : retour proposé à celui d'origine, jamais
+     automatique ;
    - disponibilité (appStatusGuard.ts) : maintenance
      annoncée par le Mac, ou proxy injoignable. « Retry »
      relance le contrôle ; « Storage » ouvre le choix du
@@ -192,6 +199,13 @@ async function connect() {
       </p>
 
       <div class="actions">
+        <PillButton
+          v-if="requestedEnvironment && environmentBlock.kind === 'error'"
+          @click="returnToHomeEnvironment"
+        >
+          Back to my environment
+        </PillButton>
+
         <PillButton
           v-if="requiresReload(environmentBlock)"
           variant="primary"

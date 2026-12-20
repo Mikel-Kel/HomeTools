@@ -10,7 +10,8 @@ import type {
   StorageBackend,
 } from "@/utils/storageBackend";
 
-import { isServerDevice } from "@/services/environment/environmentState";
+import { environment, hasLocalFiles } from "@/services/environment/environmentState";
+import { switchEnvironment } from "@/services/environment/environmentSwitch";
 
 import {
   pickLocalDirectory,
@@ -23,6 +24,17 @@ import { alertDialog } from "@/services/dialog/appDialog";
 ========================= */
 
 const router = useRouter();
+
+/* =========================
+   Environnement
+
+   Choix montré seulement si l'appareil a droit à plusieurs
+   environnements (whoami).
+========================= */
+
+const environments = computed(() =>
+  environment.value?.environments ?? []
+);
 
 /* =========================
    Storage backend
@@ -45,8 +57,8 @@ const backendOptions = computed<BackendOption[]>(() => [
     id: "LOCAL_DRIVE",
     label: "Local Drive",
     description: "Use the local HomeTools folder on this Mac.",
-    /* Dossiers locaux : seulement sur le serveur de l'environnement. */
-    disabled: !isServerDevice(),
+    /* Dossiers locaux : seulement sur le serveur, hors visite d'un autre environnement. */
+    disabled: !hasLocalFiles(),
   },
   {
     id: "OBJECT_STORAGE",
@@ -121,6 +133,51 @@ function handleObjectStorageContinue() {
   />
 
   <div class="authentication-view">
+    <!-- =========================
+         Environment selector
+    ========================== -->
+
+    <section
+      v-if="environments.length > 1"
+      class="backend-section"
+    >
+      <h2>Environment</h2>
+
+      <p class="hint">
+        Select whose data HomeTools works on. The app reloads.
+      </p>
+
+      <div class="backend-options">
+        <button
+          v-for="choice in environments"
+          :key="choice.env"
+          type="button"
+          class="backend-option"
+          :class="{ active: environment?.env === choice.env }"
+          :aria-pressed="environment?.env === choice.env"
+          @click="switchEnvironment(choice.env)"
+        >
+          <span class="backend-option-header">
+            <span class="backend-option-radio">
+              {{ environment?.env === choice.env ? "●" : "○" }}
+            </span>
+
+            <span class="backend-option-label">
+              {{ choice.label }}
+            </span>
+          </span>
+
+          <span class="backend-option-description">
+            {{
+              choice.env === environment?.homeEnv
+                ? "Environment of this device."
+                : "Other environment, through Object Storage only."
+            }}
+          </span>
+        </button>
+      </div>
+    </section>
+
     <!-- =========================
          Backend selector
     ========================== -->

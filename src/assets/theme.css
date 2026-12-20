@@ -24,6 +24,13 @@
   --nav-rail-width: 60px;
 
   /*
+    Bandeau de visite d'un autre environnement (App.vue), en
+    haut de toutes les pages : 0 hors visite. À déduire des
+    hauteurs d'écran et des positions collées en haut.
+  */
+  --env-banner-height: 0px;
+
+  /*
     Années des graphiques d'historique : les années
     précédentes, de la plus ancienne (1) à la plus récente
     (5), en une teinte du clair au foncé (rampe ordinale
@@ -147,6 +154,10 @@
 /* =========================================================
    BASE GLOBAL
 ========================================================= */
+html.visiting-environment {
+  --env-banner-height: 26px;
+}
+
 html {
   font-family: var(--font-family-base);
   font-size: 16px;

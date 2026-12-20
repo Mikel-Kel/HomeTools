@@ -1,4 +1,5 @@
 import {
+  asArray,
   asBoolean,
   asObject,
   asString,
@@ -9,14 +10,16 @@ import {
    Contrat multi-environnements
 
    Référence : contracts/MULTI_ENV_CONTRACT.md (§5 et §10).
-   La PWA n'envoie jamais d'environnement : le proxy le
-   déduit de l'appareil appelant et le renvoie par
-   /api/whoami et par l'en-tête X-HomeTools-Env.
+   Le proxy déduit l'environnement de l'appareil appelant
+   et le renvoie par /api/whoami et par l'en-tête
+   X-HomeTools-Env. La PWA n'en envoie jamais, sauf pour la
+   visite d'un autre environnement par un opérateur (§3.5),
+   que le proxy accorde ou refuse.
 ========================= */
 
 /* Version du contrat implémentée par la PWA. */
 export const CONTRACT_VERSION =
-  "1.10.1";
+  "1.11.0";
 
 export const WHOAMI_PATH =
   "/api/whoami";
@@ -27,6 +30,10 @@ export const CONTRACT_HEADER =
 export const ENV_HEADER =
   "X-HomeTools-Env";
 
+/* Environnement demandé pour une visite (depuis 1.11.0, §4.5). */
+export const TARGET_ENV_HEADER =
+  "X-HomeTools-Target-Env";
+
 /*
   Codes d'erreur du proxy (§5.4) qui empêchent tout usage
   de l'app : identité de l'appareil, clé du proxy ou
@@ -36,6 +43,7 @@ export const ENVIRONMENT_ERROR_CODES: readonly string[] = [
   "ENV_NO_PROVENANCE",
   "ENV_UNKNOWN_DEVICE",
   "ENV_DISABLED",
+  "ENV_NOT_ALLOWED",
   "AUTH_INVALID",
   "CONFIG_INVALID",
 ];
@@ -65,6 +73,12 @@ export interface Capabilities {
   documents: boolean;
 }
 
+/* Environnement que l'appareil peut utiliser (§5.2). */
+export interface EnvironmentChoice {
+  env: string;
+  label: string;
+}
+
 export interface EnvironmentInfo {
   contractVersion: string;
   env: string;
@@ -73,8 +87,17 @@ export interface EnvironmentInfo {
   kind: string;
   isServer: boolean;
 
-  /* Propriétaire de l'appareil (depuis 1.8.0, §3.3) ; null s'il n'est pas déclaré. */
+  /* Propriétaire de l'appareil (depuis 1.8.0, §3.3) ; null s'il n'est pas déclaré, et en visite. */
   owner: string | null;
+
+  /*
+    Environnement d'origine de l'appareil (env en diffère
+    pendant une visite) et environnements permis, celui
+    d'origine en tête (depuis 1.11.0). Proxy plus ancien :
+    l'environnement courant seul.
+  */
+  homeEnv: string;
+  environments: EnvironmentChoice[];
 
   capabilities: Capabilities;
 }
@@ -124,6 +147,18 @@ export function readWhoami(
     );
   }
 
+  const label =
+    asString(root.label, env);
+
+  const environments =
+    asArray(root.environments)
+      .map(asObject)
+      .map(item => ({
+        env: asString(item?.env),
+        label: asString(item?.label, asString(item?.env)),
+      }))
+      .filter(item => item.env !== "");
+
   const capabilities =
     asObject(root.capabilities);
 
@@ -133,8 +168,7 @@ export function readWhoami(
 
     env,
 
-    label:
-      asString(root.label, env),
+    label,
 
     device:
       asString(root.device),
@@ -147,6 +181,14 @@ export function readWhoami(
 
     owner:
       asString(root.owner).trim() || null,
+
+    homeEnv:
+      asString(root.homeEnv) || env,
+
+    environments:
+      environments.length
+        ? environments
+        : [{ env, label }],
 
     capabilities: {
       localArchive:

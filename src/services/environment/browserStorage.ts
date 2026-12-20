@@ -147,6 +147,44 @@ export function clearSessionItems() {
 }
 
 /* =========================
+   Environnement demandé pour une visite (§10)
+
+   Seule clé non préfixée : lue avant que l'environnement
+   soit connu. Aucun droit n'en dépend, le proxy décide.
+========================= */
+
+const TARGET_ENV_KEY =
+  "ht:target-env";
+
+export function readTargetEnvironment(): string | null {
+  try {
+    return window.localStorage.getItem(TARGET_ENV_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+/* false si le navigateur refuse l'écriture. */
+export function storeTargetEnvironment(
+  env: string
+): boolean {
+  try {
+    window.localStorage.setItem(TARGET_ENV_KEY, env);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearTargetEnvironment() {
+  try {
+    window.localStorage.removeItem(TARGET_ENV_KEY);
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
+/* =========================
    Migration des clés d'avant le contrat
 
    Unique et sans drapeau : chaque ancienne clé encore

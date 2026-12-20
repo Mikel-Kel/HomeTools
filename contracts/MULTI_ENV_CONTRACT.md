@@ -1,6 +1,6 @@
 # Contrat multi-environnements HomeTools
 
-**Version : 1.11.0** — 2026-12-20
+**Version : 1.11.1** — 2026-12-20
 **Statut : en vigueur**
 
 Ce document est la référence unique pour tout le refactoring multi-environnements (proxy, scripts AppleScript, PWA/WebApp). En cas de divergence entre le code et ce contrat, c'est le contrat qui fait foi : on corrige le code, ou on fait évoluer le contrat d'abord (voir §0).
@@ -304,13 +304,13 @@ Script bibliothèque unique, chargé par `load script`. Handlers minimaux :
 
 - **Un seul protocole.** PWA et WebApp passent toutes deux par l'URL `ts.net` et le proxy, y compris la WebApp sur le serveur. Aucun accès direct à `localhost`.
 - **Démarrage.** `/api/whoami` est appelé en premier. En cas d'erreur, un écran bloquant affiche le code et le message (§5.4).
-- **Store d'environnement.** Il contient `env`, `label`, `device`, `kind`, `isServer`, `owner`, `homeEnv`, `environments` et `capabilities`. Le libellé de l'environnement est visible en permanence dans l'interface.
+- **Store d'environnement.** Il contient `env`, `label`, `device`, `kind`, `isServer`, `owner`, `homeEnv`, `environments` et `capabilities`. Le libellé de l'environnement est affiché sur l'accueil et, pendant une visite, en permanence (ci-dessous).
 - **Aucune notion d'environnement dans les requêtes** (I1), hors l'en-tête de visite ci-dessous. Les URLs, clés et noms de fichiers restent relatifs.
 - **Visite d'un autre environnement** (1.11.0, §3.5).
   - Le choix n'est proposé que si `environments` contient plus d'un élément.
   - L'environnement choisi est gardé sur l'appareil jusqu'au prochain changement, et envoyé dans `X-HomeTools-Target-Env` avec **toutes** les requêtes, `/api/whoami` compris. Pour l'environnement d'origine, l'en-tête n'est pas envoyé et le choix est effacé.
   - Changer d'environnement recharge l'app : aucune donnée de l'environnement précédent ne reste en mémoire.
-  - En visite, le libellé de l'environnement est mis en évidence en permanence.
+  - En visite, le libellé de l'environnement est affiché et mis en évidence en permanence, sur toutes les pages.
   - En visite, le stockage est toujours Object Storage, sur le serveur aussi : aucun dossier local n'est lu ni écrit directement par le navigateur.
   - `403 ENV_NOT_ALLOWED`, ou `403 ENV_DISABLED` en visite : écran bloquant, qui propose de revenir à l'environnement d'origine. Le retour n'est jamais automatique.
   - Un client qui n'implémente pas la visite n'envoie pas l'en-tête et reste dans son environnement d'origine.
@@ -362,3 +362,4 @@ Chaque phase est testée et validée avant d'entamer la suivante.
 | 1.10.0 | 2026-12-04 | §3.4 : capacités `portfolio` (pages Portfolio et Indicators, tuile Portfolio) et `documents`, `false` par défaut, et règle des capacités de domaine (aucun refus côté proxy) ; §3.2 et §5.2 : exemples complétés (y compris `receiptRead`, omis en 1.9.0) ; schéma et exemple complétés. Évolution MINOR : nouvelles capacités avec défaut `false`, aucun comportement existant ne change |
 | 1.10.1 | 2026-12-04 | §1, §3.1, §6, §11 et exemple : noms réels (appareils, chemins, buckets, personne) remplacés par des valeurs fictives ou génériques, le contrat étant recopié dans des repos publics. Rectificatif publié en PATCH : aucune règle ni interface ne change |
 | 1.11.0 | 2026-12-20 | Visite d'un autre environnement par un opérateur. I1, I2 et I3 : exception encadrée ; §1 : environnement d'origine, opérateur, visite ; §3.2, §3.3 et §3.5 : `operators` facultatif ; §4.5 et §4.6 : en-tête `X-HomeTools-Target-Env`, journal ; §5.2 : `homeEnv` et `environments` dans `/api/whoami` ; §5.4 : code `ENV_NOT_ALLOWED` ; §10 : règles de la PWA, clé `ht:target-env` ; schéma et exemple complétés. Évolution MINOR : sans `operators` ni en-tête, aucun comportement existant ne change |
+| 1.11.1 | 2026-12-20 | §10 : libellé de l'environnement affiché sur l'accueil, et en permanence seulement pendant une visite. Rectificatif publié en PATCH : présentation de la PWA seulement, aucune règle d'accès ni interface ne change |

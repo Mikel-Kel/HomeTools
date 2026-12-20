@@ -2448,7 +2448,7 @@ watch(
 
 .sticky-stack {
   position: sticky;
-  top: 0;
+  top: var(--env-banner-height);
   z-index: 200;
 
   background:

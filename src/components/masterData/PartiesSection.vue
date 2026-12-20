@@ -582,7 +582,7 @@ const usageText =
 /* Le détail reste visible pendant le défilement de la liste. */
 .panel.detail {
   position: sticky;
-  top: 1rem;
+  top: calc(1rem + var(--env-banner-height));
 }
 
 .panel-header {

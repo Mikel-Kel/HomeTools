@@ -630,7 +630,7 @@ const tab =
   grid-row: 2;
 
   position: sticky;
-  top: 1rem;
+  top: calc(1rem + var(--env-banner-height));
 }
 
 .home-details {

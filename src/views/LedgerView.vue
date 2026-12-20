@@ -1021,7 +1021,7 @@ onMounted(initializeView);
 }
 
 .ledger-scroll {
-  height: calc(100vh - 64px);
+  height: calc(100vh - 64px - var(--env-banner-height));
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: var(--bg);

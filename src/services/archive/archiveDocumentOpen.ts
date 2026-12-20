@@ -1,6 +1,6 @@
 import { isProxyConfigured, ProxyError, proxyFetch } from "@/services/proxy/proxyClient";
 import { SERVER_NOT_ANSWERING } from "@/services/events/requestMessages";
-import { hasCapability, isServerDevice } from "@/services/environment/environmentState";
+import { hasCapability, hasLocalFiles } from "@/services/environment/environmentState";
 import { isPWA } from "@/utils/deviceDetection";
 
 /* =========================
@@ -16,7 +16,7 @@ import { isPWA } from "@/utils/deviceDetection";
 /*
   Archives sur le disque de cet appareil : l'environnement a
   la capacité localArchive et l'appareil est le serveur
-  (§3.4). Alors seulement, le PDF est ouvert dans Aperçu
+  (§3.4), hors visite d'un autre environnement (§10). Alors seulement, le PDF est ouvert dans Aperçu
   (/api/local/open) ou lu sur le disque (/api/local/read).
   Ailleurs, iPad compris : lu dans le magasin S3 archives de
   l'environnement et affiché dans le navigateur.
@@ -24,7 +24,7 @@ import { isPWA } from "@/utils/deviceDetection";
 function archivesOnThisDevice(): boolean {
   return (
     hasCapability("localArchive") &&
-    isServerDevice()
+    hasLocalFiles()
   );
 }
 

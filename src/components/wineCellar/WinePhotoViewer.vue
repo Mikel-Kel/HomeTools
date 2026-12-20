@@ -75,7 +75,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .viewer {
   position: fixed;
-  inset: 0;
+  inset: var(--env-banner-height) 0 0;
   z-index: 1100;
 
   display: flex;

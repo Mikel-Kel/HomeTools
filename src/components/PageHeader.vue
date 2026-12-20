@@ -37,7 +37,7 @@ defineProps<{
 <style scoped>
 .page-header {
   position: sticky;
-  top: 0;
+  top: var(--env-banner-height);
   z-index: 100;
 
   display: flex;

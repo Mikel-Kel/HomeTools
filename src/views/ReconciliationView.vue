@@ -782,8 +782,8 @@ const sides =
 .reconciliation-page {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100vh - var(--env-banner-height));
+  height: calc(100dvh - var(--env-banner-height));
 }
 
 .reconciliation-scroll {

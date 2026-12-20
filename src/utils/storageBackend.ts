@@ -1,4 +1,4 @@
-import { isServerDevice } from "@/services/environment/environmentState";
+import { hasLocalFiles } from "@/services/environment/environmentState";
 
 import {
   getLocalItem,
@@ -53,9 +53,10 @@ export function getDefaultStorageBackend():
     Serveur de l'environnement (le Mac) : dossier local ;
     l'utilisateur peut choisir S3 dans AuthenticationView.
 
-    Autres appareils : Object Storage, seul possible.
+    Autres appareils, et visite d'un autre environnement :
+    Object Storage, seul possible.
   */
-  return isServerDevice()
+  return hasLocalFiles()
     ? "LOCAL_DRIVE"
     : "OBJECT_STORAGE";
 }
@@ -74,14 +75,14 @@ export function getStoredStorageBackend():
 
   if (
     isStorageBackend(stored) &&
-    (stored !== "LOCAL_DRIVE" || isServerDevice())
+    (stored !== "LOCAL_DRIVE" || hasLocalFiles())
   ) {
     return stored;
   }
 
   /*
     Valeur d'un backend retiré (GOOGLE_DRIVE), ou Local
-    Drive sur un appareil qui n'est pas le serveur :
+    Drive sans accès aux dossiers locaux :
     effacée, l'appareil reprend son défaut.
   */
   if (stored !== null) {

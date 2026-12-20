@@ -10,15 +10,17 @@ import {
 
 import { useHousekeepingHealth } from "@/composables/useHousekeepingHealth";
 import { useTheme } from "@/composables/useTheme";
-import { environment } from "@/services/environment/environmentState";
 
 /* =========================
    Barre de navigation (toutes les pages sauf l'accueil)
 
    Icônes seules, libellé au survol ; la page en cours est
-   mise en évidence. En bas : libellé de l'environnement
-   (appareil au survol), authentification et jour / nuit.
+   mise en évidence. En bas : authentification,
+   jour / nuit et version de l'app.
 ========================= */
+
+const version =
+  __APP_VERSION__;
 
 const route =
   useRoute();
@@ -80,14 +82,6 @@ const {
 
     <div class="rail-spacer"></div>
 
-    <span
-      v-if="environment"
-      class="env-label"
-      :title="`Environment ${environment.label} · ${environment.device}`"
-    >
-      {{ environment.label }}
-    </span>
-
     <router-link
       to="/authentication"
       class="rail-item small"
@@ -113,13 +107,20 @@ const {
         :size="24"
       />
     </button>
+
+    <span
+      class="version"
+      title="App version"
+    >
+      v{{ version }}
+    </span>
   </nav>
 </template>
 
 <style scoped>
 .nav-rail {
   position: fixed;
-  top: 0;
+  top: var(--env-banner-height);
   bottom: 0;
   left: 0;
   z-index: 200;
@@ -189,19 +190,12 @@ const {
   flex: 1;
 }
 
-/*
-  Libellé de l'environnement, lu de bas en haut.
-*/
-.env-label {
+.version {
   flex-shrink: 0;
 
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-
   color: var(--text-soft);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
   font-weight: 600;
-  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
