@@ -25,7 +25,7 @@
           "device": { "type": "string", "minLength": 1 },
           "kind": { "enum": ["mac", "ios"] },
           "isServer": { "type": "boolean", "default": false },
-          "owner": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,29}$" }
+          "owner": { "$ref": "#/$defs/owner" }
         }
       }
     },
@@ -40,6 +40,10 @@
     "envId": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{1,31}$"
+    },
+    "owner": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,29}$"
     },
     "absPath": {
       "type": "string",
@@ -106,6 +110,16 @@
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
           "uniqueItems": true
+        },
+        "operators": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/owner" },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/$defs/envId" },
+            "uniqueItems": true
+          }
         }
       },
       "if": {

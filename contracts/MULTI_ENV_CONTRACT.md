@@ -1,6 +1,6 @@
 # Contrat multi-environnements HomeTools
 
-**Version : 1.10.1** — 2026-12-04
+**Version : 1.11.0** — 2026-12-20
 **Statut : en vigueur**
 
 Ce document est la référence unique pour tout le refactoring multi-environnements (proxy, scripts AppleScript, PWA/WebApp). En cas de divergence entre le code et ce contrat, c'est le contrat qui fait foi : on corrige le code, ou on fait évoluer le contrat d'abord (voir §0).
@@ -25,8 +25,10 @@ Ce document est la référence unique pour tout le refactoring multi-environneme
 | Terme | Définition |
 |---|---|
 | **Environnement** (`envId`) | Univers de production isolé : données, BdD, buckets, dossiers, événements, diagnostics. Format : `^[a-z][a-z0-9-]{1,31}$`. Valeurs v1 : `hometools`, `fantoine`. |
-| **Appareil** | Machine membre du tailnet, identifiée par son IP Tailscale (`100.x.y.z`). Un appareil appartient à exactement un environnement. |
+| **Appareil** | Machine membre du tailnet, identifiée par son IP Tailscale (`100.x.y.z`). Un appareil appartient à exactement un environnement, son **environnement d'origine**. |
 | **Propriétaire** (`owner`) | Personne à qui appartient un appareil. Identifiant stable, propre à l'environnement, format `^[a-z][a-z0-9-]{1,29}$`. Plusieurs appareils peuvent avoir le même propriétaire ; il ne change pas quand un appareil est remplacé. |
+| **Opérateur** (`operators`) | Propriétaire autorisé, par le profil de son environnement d'origine, à travailler dans d'autres environnements (§3.5). |
+| **Visite** | Requête, ou session de la PWA, d'un opérateur dans un environnement autre que l'environnement d'origine de son appareil. |
 | **Serveur** | L'appareil qui héberge proxy, BdD et scripts. |
 | **Profil** | Description d'un environnement dans `environments.json` (§3). |
 | **Capacité** | Droit fonctionnel booléen attaché à un environnement (§3.4). |
@@ -35,9 +37,9 @@ Ce document est la référence unique pour tout le refactoring multi-environneme
 
 ## 2. Invariants (non négociables)
 
-- **I1 — Résolution unique.** L'environnement d'une requête est déterminé **uniquement par le proxy**, à partir de l'IP Tailscale de l'appareil (§4). Aucun client ne peut choisir ni forcer un environnement : aucun paramètre, en-tête ou champ `env` envoyé par un client n'est jamais pris en compte.
-- **I2 — Pas de défaut.** Un appareil inconnu, une requête sans provenance Tailscale ou un environnement désactivé reçoivent un refus (403). Il n'existe aucun environnement « par défaut ».
-- **I3 — Isolation totale.** Aucune ressource d'un environnement n'est lisible ou modifiable depuis un autre : buckets S3, schéma MySQL, dossiers locaux, événements, diagnostics, coffre de secrets PWA, stockage navigateur.
+- **I1 — Résolution unique.** L'environnement d'une requête est déterminé **uniquement par le proxy**, à partir de l'IP Tailscale de l'appareil (§4). Aucun client ne peut forcer un environnement. Seule exception : un opérateur peut **demander** un environnement par l'en-tête `X-HomeTools-Target-Env` ; le proxy ne l'accorde que si la configuration l'y autorise (§3.5), et refuse la requête sinon. Aucun autre paramètre, en-tête ou champ `env` envoyé par un client n'est jamais pris en compte.
+- **I2 — Pas de défaut.** Un appareil inconnu, une requête sans provenance Tailscale ou un environnement désactivé reçoivent un refus (403). Il n'existe aucun environnement « par défaut ». Une demande de visite refusée n'est jamais ramenée à l'environnement d'origine.
+- **I3 — Isolation totale.** Aucune ressource d'un environnement n'est lisible ou modifiable depuis un autre : buckets S3, schéma MySQL, dossiers locaux, événements, diagnostics, coffre de secrets PWA, stockage navigateur. Une visite ne déroge pas à cette règle : chaque requête porte sur un seul environnement, et rien n'est partagé ni copié de l'un à l'autre.
 - **I4 — Pas de valeur en dur.** Aucun chemin, bucket, schéma ou identifiant de dossier n'est codé en dur dans le code. Tout provient du profil. Exceptions : l'emplacement du fichier `environments.json` lui-même (§3.1) et l'emplacement du code, commun à tous les environnements (dossier des scripts compilés et de leurs bibliothèques).
 - **I5 — Secrets hors configuration.** Aucun secret dans `environments.json` ni dans un repo (§7).
 - **I6 — Capacités appliquées côté serveur.** Une capacité absente vaut `false`. Le proxy et les scripts appliquent les capacités ; l'interface ne fait que les refléter.
@@ -76,7 +78,8 @@ Ce document est la référence unique pour tout le refactoring multi-environneme
       "events": {},
       "localArchive": { "root": "<chemin absolu>" },
       "capabilities": { "localArchive": false, "card24": false, "wineCellar": false, "mobileExpense": false, "receiptRead": false, "portfolio": false, "documents": false },
-      "jobs": ["<nom de job>"]
+      "jobs": ["<nom de job>"],
+      "operators": { "<propriétaire>": ["<envId>"] }
     }
   }
 }
@@ -87,7 +90,7 @@ Ce document est la référence unique pour tout le refactoring multi-environneme
 | Champ | Règle |
 |---|---|
 | `identities` | Clé = IP Tailscale IPv4. `env` doit exister dans `environments`. Exactement **un** appareil a `isServer: true`. |
-| `identities.<IP>.owner` | Facultatif. Propriétaire de l'appareil (§1). Sert à proposer à un appareil ce qui appartient à son propriétaire (ex. les cartes nominatives de la saisie mobile, contrat du backend `docs/mobile-expense-contract.md`). Les propriétaires d'un environnement sont les valeurs de `owner` de ses appareils : il n'existe pas de liste séparée. Ce n'est pas un droit d'accès : tous les appareils d'un environnement lisent les mêmes données. |
+| `identities.<IP>.owner` | Facultatif. Propriétaire de l'appareil (§1). Sert à proposer à un appareil ce qui appartient à son propriétaire (ex. les cartes nominatives de la saisie mobile, contrat du backend `docs/mobile-expense-contract.md`). Les propriétaires d'un environnement sont les valeurs de `owner` de ses appareils : il n'existe pas de liste séparée. Ce n'est pas un droit d'accès à l'intérieur d'un environnement : tous ses appareils lisent les mêmes données. Il sert aussi à désigner les opérateurs (§3.5). |
 | `enabled` | `false` : l'environnement est refusé partout (proxy et scripts), sans suppression de données. |
 | `baseDir` | Racine des fichiers de l'environnement : `logs/`, `diagnostics/`, `AppParameters.json`, etc. Pour `hometools` : valeur actuelle, inchangée. |
 | `appParameters` | Relatif à `baseDir`. Contenu métier inchangé par ce contrat. |
@@ -97,6 +100,7 @@ Ce document est la référence unique pour tout le refactoring multi-environneme
 | `events` | Objet vide : les emplacements des événements se déduisent du profil, `<baseDir>/events/` sur le Mac et `events/` dans le magasin `data` (`s3.dataBucket`, préfixe `s3.prefix`). `driveFolderId` est obsolète et ignoré ; sa suppression du schéma sera une évolution MAJOR. |
 | `localArchive` | Requis si et seulement si `capabilities.localArchive` vaut `true`. Copie locale des archives sur le serveur ; la référence est le magasin `archives` (§6). `root` peut se trouver dans un dossier synchronisé (Google Drive, iCloud Drive, y compris un dossier partagé). |
 | `jobs` | Liste des jobs Housekeeping exécutés pour cet environnement (§9.4). |
+| `operators` | Facultatif, absent = aucun opérateur. Règles au §3.5. |
 
 ### 3.4 Capacités v1
 
@@ -110,7 +114,23 @@ Ce document est la référence unique pour tout le refactoring multi-environneme
 | `portfolio` | Active le domaine Portfolio (titres, positions, transactions et données de marché) : pages Portfolio et Indicators de la PWA, tuile Portfolio de l'iPhone. |
 | `documents` | Active le domaine Documents (archives de documents) : page Documents de la PWA et tuile Documents de l'iPhone. Indépendante de `localArchive`, qui reste la copie locale des archives sur le serveur (§6) ; lire les documents dans le magasin `archives` ne demande pas cette capacité. |
 
-Capacités de domaine (`wineCellar`, `portfolio`, `documents`) : elles disent si le domaine est montré par les clients ; le proxy ne refuse aucune route sans elles, les données restant limitées à l'environnement de l'appelant.
+Capacités de domaine (`wineCellar`, `portfolio`, `documents`) : elles disent si le domaine est montré par les clients ; le proxy ne refuse aucune route sans elles, les données restant limitées à l'environnement de la requête (§4).
+
+### 3.5 Opérateurs
+
+`operators` est porté par l'environnement **d'origine**. Chaque clé est un propriétaire (`owner`) de cet environnement, chaque valeur la liste des autres environnements qu'il peut visiter :
+
+```json
+"hometools": { "operators": { "alex": ["fantoine"] } }
+```
+
+- Le droit vaut pour tous les appareils de l'environnement d'origine qui ont ce propriétaire. Un propriétaire de même nom dans un autre environnement n'en bénéficie pas.
+- Un appareil sans `owner` n'a jamais ce droit.
+- Le droit est évalué depuis l'environnement d'origine seulement : il ne s'enchaîne pas d'un environnement à l'autre, et n'est pas réciproque.
+- Un environnement cité doit exister dans `environments` et différer de l'environnement d'origine ; sinon la configuration est invalide (§3.1).
+- L'accès est complet, écriture comprise, dans la limite des capacités de l'environnement visité.
+- Retirer le droit prend effet à la requête suivante, le proxy relisant le fichier (§3.1).
+- Les scripts n'utilisent pas ce champ : ils reçoivent toujours leur environnement explicitement (I7).
 
 ---
 
@@ -120,8 +140,13 @@ Capacités de domaine (`wineCellar`, `portfolio`, `documents`) : elles disent si
 2. Une requête sans en-tête `X-Forwarded-For` est refusée : `403 ENV_NO_PROVENANCE`.
 3. L'IP retenue est la **première** valeur de `X-Forwarded-For`.
 4. IP absente de `identities` : `403 ENV_UNKNOWN_DEVICE`.
-5. Environnement `enabled: false` : `403 ENV_DISABLED`.
-6. Chaque requête est journalisée avec `env`, `device`, méthode, chemin et statut. Aucune donnée métier ni secret n'est journalisé.
+5. Environnement d'origine `enabled: false` : `403 ENV_DISABLED`, visite comprise. Puis l'environnement de la requête est déterminé par l'en-tête `X-HomeTools-Target-Env` :
+   - en-tête absent, ou égal à l'environnement d'origine : environnement d'origine ;
+   - environnement permis à l'opérateur (§3.5) et activé : cet environnement ; s'il est `enabled: false`, `403 ENV_DISABLED` ;
+   - toute autre valeur (vide, inconnue, non permise) : `403 ENV_NOT_ALLOWED`, sans préciser si l'environnement existe.
+
+   Dans la suite du contrat, « l'environnement de l'appelant » est l'environnement ainsi retenu : magasins S3, copie locale, capacités.
+6. Chaque requête est journalisée avec `env`, `device`, méthode, chemin et statut, et, en visite, l'environnement d'origine (`home`). Aucune donnée métier ni secret n'est journalisé.
 7. L'en-tête `X-Proxy-Key` reste exigé en défense complémentaire. Il n'identifie **pas** l'environnement.
 8. Exceptions : `GET /health` (sonde technique, réponse `{ "ok": true }` sans aucune autre donnée) et les requêtes `OPTIONS` (preflights CORS du navigateur, sans données) ne sont soumis ni à la résolution d'identité ni à `X-Proxy-Key`. `GET /health` est aussi la sonde de l'outillage local (app myTooling, section « HomeTools › Proxy »), interrogé en direct et via `tailscale serve` : sa route, l'absence d'authentification et sa réponse `200 { "ok": true }` ne changent pas sans mettre myTooling à jour.
 
@@ -132,7 +157,7 @@ Capacités de domaine (`wineCellar`, `portfolio`, `documents`) : elles disent si
 ### 5.1 En-têtes de réponse (toutes les réponses)
 
 - `X-HomeTools-Contract: <version du contrat implémentée>`
-- `X-HomeTools-Env: <envId>` (absent sur les erreurs 403 d'identité, sur les erreurs `503 CONFIG_INVALID` et sur les exceptions du §4.8)
+- `X-HomeTools-Env: <envId>` : environnement retenu pour la requête, donc l'environnement visité en visite (absent sur les erreurs 403 d'identité, sur les erreurs `503 CONFIG_INVALID` et sur les exceptions du §4.8)
 
 ### 5.2 `GET /api/whoami`
 
@@ -147,12 +172,20 @@ Premier appel de la PWA, avant toute autre requête.
   "kind": "ios",
   "isServer": false,
   "owner": "alex",
+  "homeEnv": "hometools",
+  "environments": [
+    { "env": "hometools", "label": "HomeTools" },
+    { "env": "fantoine", "label": "Fantoine" }
+  ],
   "capabilities": { "localArchive": true, "card24": true, "wineCellar": true, "mobileExpense": true, "receiptRead": true, "portfolio": true, "documents": true }
 }
 ```
 
 - `capabilities` contient **toutes** les capacités connues du contrat, avec leur valeur explicite.
-- `owner` : propriétaire de l'appareil appelant (§3.3), `null` s'il n'est pas déclaré. Toujours présent.
+- `owner` : propriétaire de l'appareil appelant (§3.3), `null` s'il n'est pas déclaré. Toujours présent. En visite, il vaut `null` : un propriétaire est propre à son environnement (§1).
+- `homeEnv` (1.11.0) : environnement d'origine de l'appareil. Toujours présent ; `env` en diffère pendant une visite.
+- `environments` (1.11.0) : environnements activés que l'appareil peut utiliser, l'environnement d'origine en tête, puis ceux de l'opérateur (§3.5) dans l'ordre de la configuration. Toujours présent, même réponse en visite ; un seul élément pour un appareil sans droit de visite.
+- `device`, `kind` et `isServer` décrivent l'appareil et ne changent pas en visite ; `label` et `capabilities` sont ceux de l'environnement retenu.
 - Ne renvoie jamais de chemins, buckets, schémas ou autres identifiants internes.
 
 ### 5.3 Endpoints existants
@@ -182,6 +215,7 @@ Format unique :
 | `ENV_NO_PROVENANCE` | 403 | Pas de `X-Forwarded-For` |
 | `ENV_UNKNOWN_DEVICE` | 403 | IP non déclarée |
 | `ENV_DISABLED` | 403 | Environnement désactivé |
+| `ENV_NOT_ALLOWED` | 403 | Environnement demandé par `X-HomeTools-Target-Env` non permis à l'appareil (§4.5) |
 | `CAPABILITY_DENIED` | 403 | Capacité absente ou appareil non serveur |
 | `INVALID_KEY` | 400 | Clé S3 ou chemin invalide |
 | `AUTH_INVALID` | 401 | `X-Proxy-Key` absente ou fausse |
@@ -270,9 +304,17 @@ Script bibliothèque unique, chargé par `load script`. Handlers minimaux :
 
 - **Un seul protocole.** PWA et WebApp passent toutes deux par l'URL `ts.net` et le proxy, y compris la WebApp sur le serveur. Aucun accès direct à `localhost`.
 - **Démarrage.** `/api/whoami` est appelé en premier. En cas d'erreur, un écran bloquant affiche le code et le message (§5.4).
-- **Store d'environnement.** Il contient `env`, `label`, `device`, `kind`, `isServer`, `owner` et `capabilities`. Le libellé de l'environnement est visible en permanence dans l'interface.
-- **Aucune notion d'environnement dans les requêtes** (I1). Les URLs, clés et noms de fichiers restent relatifs.
-- **Stockage navigateur.** Toutes les clés localStorage et IndexedDB sont préfixées `ht:<envId>:`. Migration unique des clés existantes vers `ht:hometools:` au premier démarrage sous contrat 1.x.
+- **Store d'environnement.** Il contient `env`, `label`, `device`, `kind`, `isServer`, `owner`, `homeEnv`, `environments` et `capabilities`. Le libellé de l'environnement est visible en permanence dans l'interface.
+- **Aucune notion d'environnement dans les requêtes** (I1), hors l'en-tête de visite ci-dessous. Les URLs, clés et noms de fichiers restent relatifs.
+- **Visite d'un autre environnement** (1.11.0, §3.5).
+  - Le choix n'est proposé que si `environments` contient plus d'un élément.
+  - L'environnement choisi est gardé sur l'appareil jusqu'au prochain changement, et envoyé dans `X-HomeTools-Target-Env` avec **toutes** les requêtes, `/api/whoami` compris. Pour l'environnement d'origine, l'en-tête n'est pas envoyé et le choix est effacé.
+  - Changer d'environnement recharge l'app : aucune donnée de l'environnement précédent ne reste en mémoire.
+  - En visite, le libellé de l'environnement est mis en évidence en permanence.
+  - En visite, le stockage est toujours Object Storage, sur le serveur aussi : aucun dossier local n'est lu ni écrit directement par le navigateur.
+  - `403 ENV_NOT_ALLOWED`, ou `403 ENV_DISABLED` en visite : écran bloquant, qui propose de revenir à l'environnement d'origine. Le retour n'est jamais automatique.
+  - Un client qui n'implémente pas la visite n'envoie pas l'en-tête et reste dans son environnement d'origine.
+- **Stockage navigateur.** Toutes les clés localStorage et IndexedDB sont préfixées `ht:<envId>:`. Seule exception : `ht:target-env`, l'environnement choisi pour une visite, lu avant que l'environnement soit connu. Migration unique des clés existantes vers `ht:hometools:` au premier démarrage sous contrat 1.x.
 - **Coffre de secrets.** Un coffre par environnement (clé de stockage préfixée) ; chiffrement inchangé.
 - **Fonctionnalités.** Vues et actions conditionnées par `capabilities` ; une capacité absente masque la fonctionnalité.
 - **Archives sur le serveur.** Quand la copie locale répond `404 NOT_FOUND` (§5.3), la PWA lit le document dans le magasin `archives` (`/api/s3/read`).
@@ -319,3 +361,4 @@ Chaque phase est testée et validée avant d'entamer la suivante.
 | 1.9.0 | 2026-11-28 | §3.4 : capacité `receiptRead`, `false` par défaut ; §5.3 : `POST /api/receipt/read` (ticket de caisse lu par l'API Claude, rien n'est conservé) ; §5.4 : codes `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA`, `UPSTREAM_ERROR`, `RECEIPT_UNAVAILABLE` ; §7 : `ANTHROPIC_API_KEY` facultative ; schéma et exemple complétés. Évolution MINOR : nouvel endpoint, nouvelle capacité à `false` par défaut, nouveaux codes ; aucun comportement existant ne change |
 | 1.10.0 | 2026-12-04 | §3.4 : capacités `portfolio` (pages Portfolio et Indicators, tuile Portfolio) et `documents`, `false` par défaut, et règle des capacités de domaine (aucun refus côté proxy) ; §3.2 et §5.2 : exemples complétés (y compris `receiptRead`, omis en 1.9.0) ; schéma et exemple complétés. Évolution MINOR : nouvelles capacités avec défaut `false`, aucun comportement existant ne change |
 | 1.10.1 | 2026-12-04 | §1, §3.1, §6, §11 et exemple : noms réels (appareils, chemins, buckets, personne) remplacés par des valeurs fictives ou génériques, le contrat étant recopié dans des repos publics. Rectificatif publié en PATCH : aucune règle ni interface ne change |
+| 1.11.0 | 2026-12-20 | Visite d'un autre environnement par un opérateur. I1, I2 et I3 : exception encadrée ; §1 : environnement d'origine, opérateur, visite ; §3.2, §3.3 et §3.5 : `operators` facultatif ; §4.5 et §4.6 : en-tête `X-HomeTools-Target-Env`, journal ; §5.2 : `homeEnv` et `environments` dans `/api/whoami` ; §5.4 : code `ENV_NOT_ALLOWED` ; §10 : règles de la PWA, clé `ht:target-env` ; schéma et exemple complétés. Évolution MINOR : sans `operators` ni en-tête, aucun comportement existant ne change |

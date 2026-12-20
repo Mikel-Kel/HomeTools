@@ -17,7 +17,8 @@
       "events": {},
       "localArchive": { "root": "/Users/<utilisateur>/Archives" },
       "capabilities": { "localArchive": true, "card24": true, "wineCellar": true, "mobileExpense": true, "receiptRead": true, "portfolio": true, "documents": true },
-      "jobs": ["<à compléter après inventaire des jobs Housekeeping>"]
+      "jobs": ["<à compléter après inventaire des jobs Housekeeping>"],
+      "operators": { "alex": ["fantoine"] }
     },
     "fantoine": {
       "label": "Fantoine",
