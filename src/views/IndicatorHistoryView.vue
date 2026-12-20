@@ -32,6 +32,7 @@ import {
 
 import { formatMeasure } from "@/utils/amountFormat";
 import { usePersistentRef } from "@/composables/usePersistentRef";
+import { hasCapability } from "@/services/environment/environmentState";
 
 /* =========================
    Historique des indicateurs
@@ -44,7 +45,7 @@ import { usePersistentRef } from "@/composables/usePersistentRef";
    en couleur d'accent ; vue mensuelle ou trimestrielle.
 
    Famille « Market data » : courbes des cours quotidiens
-   (MarketHistory.vue).
+   (MarketHistory.vue), avec la capacité portfolio seulement.
 
    Adresse : /indicators/history?family=2&group=Electricité
 ========================= */
@@ -106,7 +107,7 @@ const queryGroup =
 
 if (
   ENTRY_FAMILY_IDS.includes(queryFamily) ||
-  queryFamily === MARKET_FAMILY_ID
+  (queryFamily === MARKET_FAMILY_ID && hasCapability("portfolio"))
 ) {
   groupTag.value =
     queryGroup ??
@@ -114,6 +115,15 @@ if (
 
   familyId.value =
     queryFamily;
+}
+
+/* Market data gardé d'avant le retrait de la capacité. */
+if (
+  familyId.value === MARKET_FAMILY_ID &&
+  !hasCapability("portfolio")
+) {
+  familyId.value = VEHICLES_FAMILY_ID;
+  groupTag.value = null;
 }
 
 const isMarket =
@@ -186,10 +196,14 @@ const familyOptions =
           label: family.label,
         })
       )
-      .concat({
-        value: MARKET_FAMILY_ID,
-        label: MARKET_FAMILY_LABEL,
-      })
+      .concat(
+        hasCapability("portfolio")
+          ? [{
+              value: MARKET_FAMILY_ID,
+              label: MARKET_FAMILY_LABEL,
+            }]
+          : []
+      )
   );
 
 const groups =

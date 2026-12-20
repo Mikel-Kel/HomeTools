@@ -19,7 +19,7 @@ import {
 
 /* Version du contrat implémentée par la PWA. */
 export const CONTRACT_VERSION =
-  "1.11.0";
+  "1.12.0";
 
 export const WHOAMI_PATH =
   "/api/whoami";
@@ -65,8 +65,8 @@ export interface Capabilities {
   /*
     Capacités de domaine (depuis 1.10.0) : le domaine est
     montré ou masqué, le proxy ne refuse rien sans elles.
-    portfolio : pages Portfolio et Indicators, section
-    Portfolio de Master data ; documents : page Documents,
+    portfolio : page Portfolio, marchés (accueil et page
+    Indicators), section Portfolio de Master data ; documents : page Documents,
     section Documents de Master data.
   */
   portfolio: boolean;

@@ -38,7 +38,7 @@ import {
 } from "@/utils/amountFormat";
 
 import { formatDate } from "@/utils/dateFormat";
-import { deviceName } from "@/services/environment/environmentState";
+import { deviceName, hasCapability } from "@/services/environment/environmentState";
 
 import {
   sanDue,
@@ -163,15 +163,20 @@ const familyOptions =
           label: family.label,
         })
       )
-      .concat({
-        value: MARKET_FAMILY_ID,
-        label: MARKET_FAMILY_LABEL,
-      })
+      .concat(
+        hasCapability("portfolio")
+          ? [{
+              value: MARKET_FAMILY_ID,
+              label: MARKET_FAMILY_LABEL,
+            }]
+          : []
+      )
   );
 
 /*
   Market data : cours importés par le backend, sans
   saisie ; le choix ouvre directement leurs courbes.
+  Proposés seulement avec la capacité portfolio.
 */
 function selectFamily(
   id: number

@@ -181,7 +181,6 @@ const router = createRouter({
       name: "indicators",
       component: IndicatorsView,
       meta: {
-        capability: "portfolio",
         level: 1,
         title: "Indicators",
         requiresDrive: true,
@@ -192,7 +191,6 @@ const router = createRouter({
       name: "indicatorHistory",
       component: IndicatorHistoryView,
       meta: {
-        capability: "portfolio",
         level: 2,
         title: "Indicator history",
         requiresDrive: true,

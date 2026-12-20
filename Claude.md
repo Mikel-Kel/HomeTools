@@ -112,9 +112,9 @@ après chaque navigation, au retour au premier plan et toutes les 30 min (au plu
   élément collé en haut de la fenêtre. Object
   Storage seulement et PDF lus dans le magasin `archives`, Mac compris (`hasLocalFiles`, à utiliser au lieu
   d'`isServerDevice` pour tout accès aux dossiers locaux). Visite refusée : écran bloquant, « Back to my environment ».
-- Contrat implémenté : 1.11.0 (1.11.1 : rectificatif rédactionnel, déjà suivi). Capacités de domaine (§3.4, absentes = `false`, aucun refus côté proxy) : `wineCellar`
-  (page Wine cellar, section de Master data), `portfolio` (pages Portfolio et Indicators, section Portfolio de Master
-  data), `documents` (page Documents, section Documents de Master data) ; `mobileExpense` : section iPhone de Master data
+- Contrat implémenté : 1.12.0. Capacités de domaine (§3.4, absentes = `false`, aucun refus côté proxy) : `wineCellar`
+  (page Wine cellar, section de Master data), `portfolio` (page Portfolio, marchés de l'accueil et « Market data » d'Indicators, section Portfolio de Master
+  data ; la page Indicators elle-même est ouverte à tous), `documents` (page Documents, section Documents de Master data) ; `mobileExpense` : section iPhone de Master data
   et liaison dans Allocation. `receiptRead` est lu mais ne sert qu'à l'iPhone. Les réglages d'archives restent chargés au
   démarrage quelle que soit `documents`.
 
@@ -228,7 +228,8 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
 
 - Présentation de l'accueil (`HomeView.vue`, choix de Michel du 2026-12-15) : trois colonnes, menu (libellés
   complets ; menu réduit aux icônes essayé puis écarté), liste « Attention », puis onglets Markets
-  (par défaut, `HomeMarkets.vue`), Finance (soldes, suivi) et Home (véhicules, cave), onglet gardé en session.
+  (par défaut, `HomeMarkets.vue`), Finance (soldes, suivi) et Home (véhicules, cave), onglet gardé en session ; sans la
+  capacité `portfolio`, pas d'onglet Markets et Finance par défaut (choix de Michel).
   `HomeIndicators` est monté par partie (prop `section` : `alerts`, `finance`, `home`). « Attention » ne montre que ce
   qui demande d'agir, le plus grave en tête (rouge, orange, bleu), avec l'info-bulle et le clic de la ligne détaillée :
   solde bas d'un compte (rouge si négatif), facture de carte bientôt due, « To allocate » (orange si ancien, rouge
@@ -261,7 +262,7 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   tête, nombre de véhicules en retard ou bientôt dus, liste dans l'info-bulle, couleurs d'état de la page Indicators.
   Exception voulue à « aucun calcul » : échéances calculées par la PWA à la date du jour (`useVehicleDues`, lit
   `indicators/indicators.json` et `values-1.json`) avec les règles de `src/utils/vehicleService.ts`, communes avec
-  Indicators (une seule source de règles, rien côté Mac). Clic (capacité `portfolio`) : Indicators avec
+  Indicators (une seule source de règles, rien côté Mac). Clic : Indicators avec
   `?family=vehicles`.
   Section « Wine cellar » (point 10, capacité `wineCellar`) : lignes « To drink » (année « Drink before » en cours ou
   passée, en rouge s'il y a du retard) et « Next 12 months » (l'année prochaine, dates à l'année), en bouteilles,
@@ -441,6 +442,10 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   report manuel `998` (« carried »).
 
 - Gestion des comptes et des banques dans Master data (à faire plus tard) : libellés, ordre `SeqNb`, statut.
+- Gestion des indicateurs dans Master data (demande de Michel du 2026-12-20, plus tard) : créer, modifier et clôturer les
+  indicateurs des familles saisies (Vehicles, Domestic, Weather) ; aujourd'hui la PWA ne saisit que leurs valeurs et les
+  services des véhicules, la création se fait en SQL. Besoin concret : les véhicules de Fantoine. À définir d'abord dans
+  `../Backend/docs/indicators-contract.md` (nouveaux événements `PWA-IND_…`), sans capacité requise.
 - Échéance d'une facture (à faire plus tard) : la QR-facture n'a pas de champ d'échéance, seulement parfois des
   conditions de paiement (balise `/40/` de `//S1/`, « net à N jours »), conservées brutes par le Mac dans
   `archiveqrbill.BillInfo`. Évolution possible du contrat `archive-qrbill-contract.md` : mesurer leur fréquence,

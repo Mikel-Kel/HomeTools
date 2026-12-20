@@ -46,7 +46,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   { path: "/follow-up", label: "Follow-up", icon: "followup", related: ["/budget", "/reconciliation", "/off-budget"] },
   { path: "/documentsArchive", label: "Documents", icon: "bookshelf", capability: "documents" },
   { path: "/portfolio", label: "Portfolio", icon: "portfolio", capability: "portfolio", related: ["/tracker"] },
-  { path: "/indicators", label: "Indicators", icon: "indicators", capability: "portfolio" },
+  { path: "/indicators", label: "Indicators", icon: "indicators" },
   { path: "/wine-cellar", label: "Wine cellar", icon: "wine", capability: "wineCellar" },
   { path: "/master-data", label: "Master data", icon: "process", groupStart: true },
   { path: "/housekeeping", label: "Housekeeping", icon: "pages_warning", health: true },

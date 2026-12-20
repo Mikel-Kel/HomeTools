@@ -29,6 +29,7 @@ import {
 /* Libellé de l'environnement, affiché avec l'état du stockage. */
 import {
   environment,
+  hasCapability,
 } from "@/services/environment/environmentState";
 
 const {
@@ -307,19 +308,33 @@ onMounted(async () => {
 
    Trois colonnes (choix de Michel) : menu, liste « Attention »,
    puis le détail en onglets : Markets par défaut, Finance
-   (soldes, suivi), Home (véhicules, cave).
+   (soldes, suivi), Home (véhicules, cave). Sans la capacité
+   portfolio, pas d'onglet Markets : Finance par défaut.
 ========================= */
 
 type HomeTab = "markets" | "finance" | "home";
 
+const marketsShown =
+  hasCapability("portfolio");
+
 const tabOptions: { value: HomeTab; label: string }[] = [
-  { value: "markets", label: "Markets" },
+  ...(marketsShown
+    ? [{ value: "markets" as const, label: "Markets" }]
+    : []),
   { value: "finance", label: "Finance" },
   { value: "home", label: "Home" },
 ];
 
 const tab =
-  usePersistentRef<HomeTab>("home.tab", "markets");
+  usePersistentRef<HomeTab>(
+    "home.tab",
+    marketsShown ? "markets" : "finance"
+  );
+
+/* Onglet gardé d'avant le retrait de la capacité. */
+if (!marketsShown && tab.value === "markets") {
+  tab.value = "finance";
+}
 </script>
 
 <template>

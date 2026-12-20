@@ -1,6 +1,6 @@
 # Contrat multi-environnements HomeTools
 
-**Version : 1.11.1** — 2026-12-20
+**Version : 1.12.0** — 2026-12-20
 **Statut : en vigueur**
 
 Ce document est la référence unique pour tout le refactoring multi-environnements (proxy, scripts AppleScript, PWA/WebApp). En cas de divergence entre le code et ce contrat, c'est le contrat qui fait foi : on corrige le code, ou on fait évoluer le contrat d'abord (voir §0).
@@ -111,7 +111,7 @@ Ce document est la référence unique pour tout le refactoring multi-environneme
 | `wineCellar` | Active la cave à vins : page de la PWA, export `wine/cellar.json` par le housekeeping et événements `WIN` (contrat du backend `docs/wine-cellar-contract.md`). |
 | `mobileExpense` | Active la saisie des dépenses depuis l'iPhone : exports `mobile/mobile.json` et `settings/bankingCards.json`, événements `MEX`, case « Mobile » des sous-catégories et cartes dans Master data (contrat du backend `docs/mobile-expense-contract.md`). |
 | `receiptRead` | Autorise `POST /api/receipt/read` (lecture d'un ticket de caisse par l'API Claude, §5.3), depuis tout appareil de l'environnement. |
-| `portfolio` | Active le domaine Portfolio (titres, positions, transactions et données de marché) : pages Portfolio et Indicators de la PWA, tuile Portfolio de l'iPhone. |
+| `portfolio` | Active le domaine Portfolio (titres, positions, transactions et données de marché) : page Portfolio de la PWA, marchés de l'accueil (onglet Markets) et de la page Indicators (« Market data »), tuile Portfolio de l'iPhone. La page Indicators elle-même (relevés des véhicules, domestiques et météorologiques) ne demande aucune capacité. |
 | `documents` | Active le domaine Documents (archives de documents) : page Documents de la PWA et tuile Documents de l'iPhone. Indépendante de `localArchive`, qui reste la copie locale des archives sur le serveur (§6) ; lire les documents dans le magasin `archives` ne demande pas cette capacité. |
 
 Capacités de domaine (`wineCellar`, `portfolio`, `documents`) : elles disent si le domaine est montré par les clients ; le proxy ne refuse aucune route sans elles, les données restant limitées à l'environnement de la requête (§4).
@@ -363,3 +363,4 @@ Chaque phase est testée et validée avant d'entamer la suivante.
 | 1.10.1 | 2026-12-04 | §1, §3.1, §6, §11 et exemple : noms réels (appareils, chemins, buckets, personne) remplacés par des valeurs fictives ou génériques, le contrat étant recopié dans des repos publics. Rectificatif publié en PATCH : aucune règle ni interface ne change |
 | 1.11.0 | 2026-12-20 | Visite d'un autre environnement par un opérateur. I1, I2 et I3 : exception encadrée ; §1 : environnement d'origine, opérateur, visite ; §3.2, §3.3 et §3.5 : `operators` facultatif ; §4.5 et §4.6 : en-tête `X-HomeTools-Target-Env`, journal ; §5.2 : `homeEnv` et `environments` dans `/api/whoami` ; §5.4 : code `ENV_NOT_ALLOWED` ; §10 : règles de la PWA, clé `ht:target-env` ; schéma et exemple complétés. Évolution MINOR : sans `operators` ni en-tête, aucun comportement existant ne change |
 | 1.11.1 | 2026-12-20 | §10 : libellé de l'environnement affiché sur l'accueil, et en permanence seulement pendant une visite. Rectificatif publié en PATCH : présentation de la PWA seulement, aucune règle d'accès ni interface ne change |
+| 1.12.0 | 2026-12-20 | §3.4 : la page Indicators de la PWA ne dépend plus de `portfolio`, qui n'y règle que « Market data » ; `portfolio` règle aussi l'onglet Markets de l'accueil. Évolution MINOR : présentation de la PWA, rien ne change pour le proxy, l'iPhone ni un environnement qui a la capacité |

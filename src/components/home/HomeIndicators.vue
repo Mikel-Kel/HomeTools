@@ -352,11 +352,6 @@ const {
   vehicles,
 } = useVehicleDues();
 
-const indicatorsLink =
-  computed(() =>
-    hasCapability("portfolio")
-  );
-
 function dueClass(
   state: DueState
 ): string {
@@ -446,8 +441,7 @@ const servicesTitle =
         `, yearly ${dueDate(vehicle.serviceDate.due)}` +
         stateSuffix(vehicle.serviceState)
       ),
-      "Mileage of the last reading." +
-        (indicatorsLink.value ? " Click to open Indicators." : ""),
+      "Mileage of the last reading. Click to open Indicators.",
     ].join("\n")
   );
 
@@ -479,16 +473,11 @@ const sanTitle =
         `${vehicle.label}: ${dueDate(vehicle.san.due)}` +
         stateSuffix(vehicle.san.state)
       ),
-      "Periodic inspection (SAN)." +
-        (indicatorsLink.value ? " Click to open Indicators." : ""),
+      "Periodic inspection (SAN). Click to open Indicators.",
     ].join("\n")
   );
 
 async function openVehicles() {
-  if (!indicatorsLink.value) {
-    return;
-  }
-
   await router.push({
     name: "indicators",
     query: {
@@ -1185,8 +1174,7 @@ const cardsTitle =
 
     <div
       v-if="nextService"
-      class="indicator-row indicator-grid"
-      :class="{ 'indicator-link': indicatorsLink }"
+      class="indicator-row indicator-grid indicator-link"
       :title="servicesTitle"
       @click="openVehicles"
     >
@@ -1208,8 +1196,7 @@ const cardsTitle =
 
     <div
       v-if="nextSan"
-      class="indicator-row indicator-grid"
-      :class="{ 'indicator-link': indicatorsLink }"
+      class="indicator-row indicator-grid indicator-link"
       :title="sanTitle"
       @click="openVehicles"
     >
