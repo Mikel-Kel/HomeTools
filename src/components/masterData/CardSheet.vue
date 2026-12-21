@@ -205,7 +205,7 @@ const twintNote =
     }
 
     if (!twintEligible.value) {
-      return "Needs a debit card with an account, an owner and an iPhone label.";
+      return "Needs a debit card with an account, an owner and a card name on iPhone.";
     }
 
     return twintConflictMessage.value;
@@ -242,7 +242,7 @@ const formError =
 
     if (mobileTwint.value) {
       if (!twintEligible.value) {
-        return "TWINT needs a debit card with an account, an owner and an iPhone label: uncheck TWINT first.";
+        return "TWINT needs a debit card with an account, an owner and a card name on iPhone: uncheck TWINT first.";
       }
 
       if (twintConflict.value) {
@@ -275,7 +275,7 @@ const formError =
     }
 
     if (accountId.value === null && mobileTracked.value) {
-      return "An iPhone label requires an account (or an untracked card).";
+      return "A card name on iPhone requires an account (or an untracked card).";
     }
 
     return "";
@@ -487,7 +487,7 @@ const subtitle =
     </label>
 
     <label class="field">
-      <h3>iPhone label</h3>
+      <h3>Card Name on iPhone</h3>
 
       <input
         v-model="mobileLabel"
@@ -575,7 +575,7 @@ const subtitle =
     </div>
 
     <p class="note">
-      A label offers the card on the iPhone; an empty label removes it (entries already made are kept).
+      A name offers the card on the iPhone; an empty name removes it (entries already made are kept).
       The card is offered only on the iPhones of its owner, in its color.
     </p>
   </EditSheet>

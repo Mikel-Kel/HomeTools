@@ -188,7 +188,7 @@ async function closeSheet() {
             <th>Card</th>
             <th>Account</th>
             <th>Currency</th>
-            <th>iPhone label</th>
+            <th>Card Name on iPhone</th>
             <th>Owner</th>
             <th class="number">Movements (12 m)</th>
             <th>Last movement</th>
