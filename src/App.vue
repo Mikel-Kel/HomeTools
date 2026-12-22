@@ -4,7 +4,6 @@ import { useRoute } from "vue-router";
 import AppNavRail from "@/components/AppNavRail.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
 import AppUnavailable from "@/components/AppUnavailable.vue";
-import ArchiveDocumentWindow from "@/components/archive/ArchiveDocumentWindow.vue";
 import {
   environment,
   environmentBlock,
@@ -67,9 +66,6 @@ const showNavRail = computed(() =>
   >
     Environment: {{ environment?.label }}
   </div>
-
-  <!-- Document d'archives ouvert sur Mac : fenêtre flottante, au-dessus des pages. -->
-  <ArchiveDocumentWindow v-if="environmentKnown" />
 
   <AppUnavailable />
 
