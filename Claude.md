@@ -53,8 +53,11 @@ après chaque navigation, au retour au premier plan et toutes les 30 min (au plu
   Hetzner refuse les requêtes SigV4 signées par le navigateur (CORS) : ne jamais réintroduire d'accès S3 direct.
   - `/api/s3/read`, `write`, `head`, `list`, `delete` : utilisés par `src/services/s3/s3StorageAdapter.ts`.
   - PDF d'archives (`DocumentsArchiveView.vue`, ouverture par `src/services/archive/archiveDocumentOpen.ts`, quel que soit
-    le backend actif ; page jamais masquée) : si `localArchive`
-    et `isServer` (le Mac serveur), `/api/local/open` (ouverture native) puis repli sur `/api/local/read` (disque),
+    le backend actif ; page jamais masquée) : sur Mac, dans la fenêtre flottante de HomeTools
+    (`ArchiveDocumentWindow.vue`, montée dans `App.vue`, choix de Michel du 2026-12-22 : ni Aperçu ni autre fenêtre,
+    donc pas de changement d'espace en plein écran ; déplaçable, redimensionnable, Échap ferme ; bouton « Preview »
+    vers Aperçu sur le Mac serveur) ; iPad, dans la fenêtre de l'app. Lecture : si `localArchive`
+    et `isServer` (le Mac serveur), `/api/local/read` (disque), Aperçu par `/api/local/open` à la demande,
     puis, si la copie locale répond 404 (en retard ou fichier non téléchargé par iCloud), sur `/api/s3/read` (contrat 1.5.0, §10) ;
     ailleurs, iPad compris, `/api/s3/read` avec `store=archives` (octets bruts, contrat 1.3.0). Clé = chemin relatif
     du document, NFC/NFD tolérés par le proxy.

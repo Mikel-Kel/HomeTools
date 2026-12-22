@@ -1,23 +1,30 @@
 import { isProxyConfigured, ProxyError, proxyFetch } from "@/services/proxy/proxyClient";
 import { SERVER_NOT_ANSWERING } from "@/services/events/requestMessages";
 import { hasCapability, hasLocalFiles } from "@/services/environment/environmentState";
-import { isPWA } from "@/utils/deviceDetection";
+import { shallowRef } from "vue";
+import { detectDevice, isPWA } from "@/utils/deviceDetection";
 
 /* =========================
    Ouverture d'un document d'archives
 
-   Par le proxy Tailscale : Aperçu ou disque sur le Mac
-   serveur, magasin S3 archives ailleurs. Utilisée par
-   DocumentsArchiveView.vue (openDocument) ; l'aperçu de la
-   fiche de classement lit le PDF par loadArchiveDocumentUrl,
-   sans rien ouvrir hors de la page.
+   Par le proxy Tailscale : disque sur le Mac serveur,
+   magasin S3 archives ailleurs. Utilisée par
+   DocumentsArchiveView.vue (openDocument) et Follow-up
+   (factures à venir) ; l'aperçu de la fiche de classement
+   lit le PDF par loadArchiveDocumentUrl.
+   Sur Mac (choix de Michel du 2026-12-22) : PDF dans la
+   fenêtre flottante de HomeTools (ArchiveDocumentWindow.vue,
+   montée dans App.vue), sans Aperçu ni autre fenêtre, donc
+   sans changer d'espace quand l'app est en plein écran ;
+   Aperçu reste proposé par la fenêtre sur le Mac serveur.
+   iPad : PDF dans la fenêtre de l'app, inchangé.
 ========================= */
 
 /*
   Archives sur le disque de cet appareil : l'environnement a
   la capacité localArchive et l'appareil est le serveur
-  (§3.4), hors visite d'un autre environnement (§10). Alors seulement, le PDF est ouvert dans Aperçu
-  (/api/local/open) ou lu sur le disque (/api/local/read).
+  (§3.4), hors visite d'un autre environnement (§10). Alors seulement, le PDF est lu sur le disque
+  (/api/local/read), ou ouvert dans Aperçu (/api/local/open) à la demande.
   Ailleurs, iPad compris : lu dans le magasin S3 archives de
   l'environnement et affiché dans le navigateur.
 */
@@ -201,6 +208,105 @@ async function toPdfObjectUrl(
   return URL.createObjectURL(blob);
 }
 
+/* =========================
+   Fenêtre flottante (Mac)
+========================= */
+
+export type DocumentWindowState = {
+  physicalName: string;
+  url: string | null;
+  error: string | null;
+};
+
+/* Document affiché, lu par ArchiveDocumentWindow.vue ; null : fermée. */
+export const documentWindow =
+  shallowRef<DocumentWindowState | null>(null);
+
+/* Dernière demande : un document arrivé après un autre choix est ignoré. */
+let windowRequest = 0;
+
+function releaseWindowUrl() {
+  const url =
+    documentWindow.value?.url;
+
+  if (url) {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/* Affiche physicalName dans la fenêtre, qui remplace le document précédent. */
+export async function showInDocumentWindow(
+  physicalName: string
+): Promise<void> {
+  const request =
+    ++windowRequest;
+
+  releaseWindowUrl();
+
+  documentWindow.value = {
+    physicalName,
+    url: null,
+    error: null,
+  };
+
+  try {
+    const url =
+      await loadArchiveDocumentUrl(
+        physicalName
+      );
+
+    if (request !== windowRequest) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    documentWindow.value = {
+      physicalName,
+      url,
+      error: null,
+    };
+
+  } catch (err) {
+    if (request !== windowRequest) {
+      return;
+    }
+
+    console.error(
+      "Failed to load archive document",
+      physicalName,
+      err
+    );
+
+    documentWindow.value = {
+      physicalName,
+      url: null,
+      error: err instanceof Error
+        ? err.message
+        : String(err),
+    };
+  }
+}
+
+export function closeDocumentWindow() {
+  windowRequest++;
+  releaseWindowUrl();
+  documentWindow.value = null;
+}
+
+/* Aperçu proposé par la fenêtre : archives sur le disque de ce Mac. */
+export function canOpenInPreview(): boolean {
+  return archivesOnThisDevice();
+}
+
+/* Ouvre physicalName dans Aperçu (Mac serveur) ; false en cas d'échec. */
+export function openInPreview(
+  physicalName: string
+): Promise<boolean> {
+  return openNativelyOnMac(
+    physicalName
+  );
+}
+
 /*
   Ouvre le document de chemin physicalName ; renvoie null,
   ou la raison de l'échec, à afficher.
@@ -212,20 +318,12 @@ export async function openArchiveDocument(
     return "This document has no file.";
   }
 
-  if (archivesOnThisDevice()) {
-    if (
-      await openNativelyOnMac(
-        physicalName
-      )
-    ) {
-      return null;
-    }
-    /*
-      Echec de l'ouverture native (proxy injoignable, launchctl
-      qui echoue, etc.) : on continue vers l'affichage navigateur
-      ci-dessous plutot que d'abandonner - toujours mieux qu'un
-      message d'erreur pour un probleme purement cosmetique.
-    */
+  if (detectDevice() === "Mac") {
+    void showInDocumentWindow(
+      physicalName
+    );
+
+    return null;
   }
 
   try {
