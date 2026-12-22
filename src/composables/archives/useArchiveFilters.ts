@@ -20,6 +20,8 @@ import {
    date de paiement et trimestre (Bills), tags et recherche
    (partie, Description, Additional info), gardés en
    session (usePersistentRef « archives.* »).
+   Une recherche saisie ignore la date de paiement (facture
+   cherchée par son texte, quelle que soit son échéance).
    Dans Bills sans tag choisi, le tag réservé est masqué
    (BILLS_HIDDEN_TAG_ID, contrat des documents § 5.3).
    Documents filtrés triés du plus récent au plus ancien.
@@ -90,6 +92,19 @@ export function useArchiveFilters(
     computed(() =>
       selectedFolder.value ===
       options.billsFolderSource.value
+    );
+
+  const searchQuery =
+    computed(() =>
+      searchText.value
+        .trim()
+        .toLowerCase()
+    );
+
+  /* Date de paiement sans effet pendant une recherche. */
+  const isPayDateIgnored =
+    computed(() =>
+      searchQuery.value !== ""
     );
 
   /* =========================
@@ -192,6 +207,7 @@ export function useArchiveFilters(
 
           if (
             isBillsSelected.value &&
+            !isPayDateIgnored.value &&
             selectedDTADate.value &&
             item.dtaDate !==
               selectedDTADate.value
@@ -200,9 +216,7 @@ export function useArchiveFilters(
           }
 
           const query =
-            searchText.value
-              .trim()
-              .toLowerCase();
+            searchQuery.value;
 
           if (query) {
             const party =
@@ -335,6 +349,7 @@ export function useArchiveFilters(
     selectedDTADate,
     selectedTags,
     searchText,
+    isPayDateIgnored,
     selectedQuarterOffset,
     isBillsSelected,
     activeQuarterKey,

@@ -172,7 +172,7 @@ Ces fichiers sont produits ou consommés par les scripts AppleScript du repo Bac
   ne pas changer cette grammaire sans adapter le script. Tags séparés par `_`.
 - Page Documents (`DocumentsArchiveView.vue`) : chargement `useArchiveDocuments` (attend la configuration des dossiers,
   sinon les groupes garderaient leur libellé ; ne relit que les fichiers dont l'`updatedAt` publié dans l'index
-  a changé, contrat `../Backend/docs/documents-contract.md` 2.1, § 7, repli sur `foldersUpdated`), filtres `useArchiveFilters` (dates de paiement `useArchivePayDates`),
+  a changé, contrat `../Backend/docs/documents-contract.md` 2.1, § 7, repli sur `foldersUpdated`), filtres `useArchiveFilters` (dates de paiement `useArchivePayDates`, ignorées pendant une recherche, rangée grisée),
   classement et suppression `useArchiveClassification` (`PWA-TOC_…`, document mis à jour tout de suite sous son nouveau
   nom), tableau `ArchiveTable.vue`, info-bulle des tags partagée `useTagTooltip` / `TagTooltip.vue`.
   Sous-dossiers Various / Tourism (`settings/variousFolders.json`, `tourismFolders.json`, lecteur

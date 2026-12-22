@@ -546,6 +546,7 @@ const {
   selectedDTADate,
   selectedTags,
   searchText,
+  isPayDateIgnored,
   selectedQuarterOffset,
   isBillsSelected,
   activeQuarterKey,
@@ -874,6 +875,15 @@ onBeforeUnmount(() => {
               isBillsSelected
             "
             class="filter-row paydate-row"
+            :class="{
+              ignored:
+                isPayDateIgnored
+            }"
+            :title="
+              isPayDateIgnored
+                ? 'Pay date ignored while searching'
+                : undefined
+            "
           >
             <span class="filter-label">
               Pay date
@@ -1303,6 +1313,12 @@ onBeforeUnmount(() => {
 
   gap:
     0.75rem;
+}
+
+/* Date de paiement ignorée pendant une recherche. */
+.paydate-row.ignored .paydate-content {
+  opacity:
+    0.4;
 }
 
 .paydate-content {
